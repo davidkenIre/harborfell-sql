@@ -22,8 +22,11 @@ So "closed" rather than "merged" on your pull request is expected: check the not
 ## Before you start
 
 - For anything larger than a small fix, open a draft pull request early, describing what you
-  plan, so we can agree on the approach before you spend much time on it. Bug reports and
-  feature requests go through [harborfell.com/feedback](https://harborfell.com/feedback/).
+  plan, so we can agree on the approach before you spend much time on it.
+- Bug reports and feature requests are [issues](https://github.com/davidkenIre/harborfell-sql/issues/new/choose)
+  here, through their forms; questions and loose ideas go in
+  [Discussions](https://github.com/davidkenIre/harborfell-sql/discussions). Security problems are
+  reported privately: see [SECURITY.md](SECURITY.md).
 - Keep a pull request to one change. Small ones are reviewed sooner.
 
 ## Building and testing

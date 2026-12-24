@@ -1,0 +1,83 @@
+# Bug report form for the public repository, davidkenIre/harborfell-sql (issue #101). The app's
+# Report an Issue button opens harborfell.com/feedback, which links here.
+name: Bug report
+description: Something in Harborfell SQL doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. Please **leave out passwords, connection details, host names and anything from your data** you wouldn't want public: this page is visible to everyone.
+        Found a security problem? Please don't report it here. Use [Report a vulnerability](https://github.com/davidkenIre/harborfell-sql/security/advisories/new) instead, which is private.
+  - type: input
+    id: version
+    attributes:
+      label: Harborfell SQL version
+      description: Shown at the top of the app's window, and in Settings > About.
+      placeholder: "1.2.1"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: In Windows Settings > System > About, for example "Windows 11 24H2".
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Database
+      description: What were you connected to when it happened?
+      options:
+        - MySQL
+        - MariaDB
+        - SQLite
+        - Oracle
+        - SQL Server
+        - Not connected, or it doesn't matter
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server version
+      description: Optional. The database server's version, if it may matter (for example "MySQL 8.4" or "Oracle 19c").
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: The steps that lead to the problem, as exactly as you can.
+      placeholder: |
+        1. Connect to a SQLite database
+        2. Open the table designer on a table with ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Any error message word for word. A screenshot helps, with private details hidden.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Optional. The lines from around the time it happened, from the newest file in `%ProgramData%\HarborfellSQL\Logs` (Settings > About > Log files > Open folder). Check them for anything private first.
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you submit
+      options:
+        - label: I have left out passwords, connection details and private data.
+          required: true

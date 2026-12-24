@@ -21,6 +21,13 @@ licences, listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Download
 [harborfell.com](https://harborfell.com). Code comments cite work items by number
 (`issue #60`): they are in the project's own tracker, which is not public.
 
+**Bugs, ideas and questions.** Report a bug or ask for a feature through the forms on the
+public repository's [issues](https://github.com/davidkenIre/harborfell-sql/issues/new/choose),
+and ask questions in its [Discussions](https://github.com/davidkenIre/harborfell-sql/discussions).
+The app's **Report an Issue** button leads there too. Those issues have their own numbers, apart
+from the ones in code comments. Security problems are reported privately: see
+[SECURITY.md](SECURITY.md).
+
 ## What it does
 
 **Connecting.** The app opens on the **Connections** page, first in the left
@@ -1470,8 +1477,16 @@ only after the installer it names. The release script still writes a
   updated to 1.0.0 first, from the release share, and then to the current version.
 - **The version** shows on the title bar as `vMajor.Minor.Build`.
 - **Report an Issue** on the title bar opens `https://harborfell.com/feedback/`.
-  It's a page on the product's site, not a tracker, so wherever public bug reports
-  end up (issue #101), the site can point there without changing the app.
+  It's a page on the product's site, not a tracker, so the site can point wherever
+  reports go without changing the app. Since issue #101 that is the public repository's
+  issue forms (`.github/ISSUE_TEMPLATE`, published with each release) and its
+  Discussions; security reports use GitHub's private vulnerability reporting
+  (`SECURITY.md`).
+- **Public reports and the private backlog (issue #101).** A public issue that is
+  accepted gets a work item here that names it ("from harborfell-sql#N"), and the public
+  issue gets a status label: `planned`, `in progress`, then `released`, with a comment
+  naming the version, when it is closed. The working backlog, its numbers and its
+  history stay private.
 - **Nothing internal ships (issue #102).** Every installer is public, so the
   release script runs `Build\Test-PublicBinary.ps1` on the exe and the MSI before
   archiving anything. A hit stops the release. It scans the files' strings for:

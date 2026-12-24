@@ -2845,3 +2845,29 @@ taskbars.
   `@(a) + @(b)` joined two lists rather than their points. A typed `PointF[]` returned bare is
   unrolled into objects, after which `Graphics.DrawLines` cannot pick its `PointF[]` overload
   (`FillPolygon` happened to cope, which hid it until the 20px frame).
+## Public bug reports and feature requests (2026-12-24, issue #101)
+
+Report an Issue had led nowhere public: first to this private repository's issue chooser (a 404
+for anyone else), then to a "coming soon" page on the website. The issue weighed a separate
+public feedback repository, a form on the website posting to a small API, an email address, and
+a hosted board such as Canny.
+
+The separate feedback repository was the recommendation while the source was private, because
+it gave the public a tracker without exposing the code. By the time it was decided, the source
+was already public as harborfell-sql (issue #134), so that repository became the front door
+itself:
+
+- **Issue forms** (`.github/ISSUE_TEMPLATE`): a bug report asks for the version, Windows, the
+  database and the steps; a feature request asks for the task before the solution. Blank issues
+  are off, so every report has those fields. The forms live here and reach the public repository
+  with each release's snapshot (`Build\Publish-Source.ps1` refuses commits made there directly).
+  They apply to this private repository's web form too, which only matters when filing an issue
+  in the browser; `gh issue create` is unaffected.
+- **Discussions** for questions and loose ideas, and **private vulnerability reporting** for
+  security (`SECURITY.md`), so neither lands in a public issue.
+- **Triage:** an accepted public issue gets a private work item naming it, and the public one a
+  status label (`planned`, `in progress`, `released`) until it is closed with the version.
+- **Not chosen:** the website form needs spam protection and something to maintain, and replies
+  only by email; email alone has no de-duplication or voting and draws spam; a hosted board is
+  another account and service to depend on. All of them would also need a GitHub-free route that
+  nobody has asked for yet.

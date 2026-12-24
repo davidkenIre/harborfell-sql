@@ -1,0 +1,10 @@
+# The public repository's "New issue" page (issue #101): the two forms above, and these links in
+# place of a blank issue, so a report always arrives with the version, Windows and the database.
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/davidkenIre/harborfell-sql/discussions
+    about: Ask how to do something, or share an idea that isn't a firm request yet.
+  - name: Security problem
+    url: https://github.com/davidkenIre/harborfell-sql/security/advisories/new
+    about: Report a vulnerability privately. Please don't open a public issue for it.

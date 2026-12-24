@@ -1,0 +1,42 @@
+# Feature request form for the public repository (issue #101).
+name: Feature request
+description: Ask for something Harborfell SQL doesn't do yet.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Please check the open requests first: if yours is there, a 👍 on it counts. For a looser idea or a question, [Discussions](https://github.com/davidkenIre/harborfell-sql/discussions) may suit it better.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: The task or problem, rather than a particular solution. "I keep having to..." is a good start.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: How you imagine it working. Another tool that does it well is useful to mention.
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Database
+      description: Which databases it's about.
+      multiple: true
+      options:
+        - MySQL
+        - MariaDB
+        - SQLite
+        - Oracle
+        - SQL Server
+        - Any, or not database-specific
+        - One Harborfell SQL doesn't support yet
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Optional. Workarounds you use today, screenshots, links.
