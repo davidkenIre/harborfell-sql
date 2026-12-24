@@ -695,6 +695,19 @@ void Ui::ProgressBar(const Rect& r, double fraction) {
     }
 }
 
+void Ui::FillPolygon(std::span<const D2D1_POINT_2F> points, Color c) {
+    if (points.size() < 3) return;
+    ComPtr<ID2D1PathGeometry> path;
+    if (FAILED(factory_->CreatePathGeometry(&path))) return;
+    ComPtr<ID2D1GeometrySink> sink;
+    path->Open(&sink);
+    sink->BeginFigure(points[0], D2D1_FIGURE_BEGIN_FILLED);
+    sink->AddLines(points.data() + 1, static_cast<UINT32>(points.size() - 1));
+    sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+    sink->Close();
+    dc->FillGeometry(path.Get(), Brush(c));
+}
+
 void Ui::ProgressRing(float cx, float cy, float radius, Color c) {
     // A rotating arc whose length breathes, approximating WinUI's ProgressRing.
     const float rotation = static_cast<float>(std::fmod(now * 1.1, 1.0)) * 2 * kPi;

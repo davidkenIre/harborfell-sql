@@ -1,27 +1,37 @@
 <#
 .SYNOPSIS
-    Renders Assets\AppIcon.ico and Assets\AppIcon.svg: a cut ironbark log that is also a
-    database cylinder (issue #80).
+    Renders Assets\AppIcon.ico and Assets\AppIcon.svg: a database cylinder whose side is a
+    fell rising out of harbour water (issue #137).
 
 .DESCRIPTION
-    The mark is a standing section of trunk. Its side is the dark, deeply furrowed bark
-    ironbark is named for; its top is the cut face, amber heartwood with growth rings. The
-    same silhouette is the usual "database" cylinder, and a pale band round the middle
-    keeps that reading (a database drawing's disc line).
+    The mark keeps the database cylinder the earlier icon was built on (issue #80), so it
+    still reads as a database tool, and draws the name on its side: Harborfell is a harbour
+    under a fell. Above a sky-blue band, the fell's two summits; below them the harbour, its
+    shore an arc parallel to the cylinder's rim, so the water reads as the inside of the
+    cylinder rather than a flat stripe; the amber top is the lid, in the app's accent.
 
-    One geometry, on the 16-unit grid the earlier placeholder used, drives both outputs:
+    Chosen from four drafts (a lighthouse, a fell on a tile, this, and a harbour seen from
+    above). The lighthouse's beams turned to noise below 32px and the tile lost its edge on
+    a dark taskbar; this one keeps its silhouette at 16px and is the closest to what users
+    already know.
+
+    One geometry, on a 16-unit grid, drives both outputs:
     - AppIcon.ico: every size is rendered at its own resolution, not scaled down from 256,
       so the small frames stay crisp. Detail is added only where it survives: 16px is the
-      bare silhouette (bark side, amber top); the band appears from 20px; the furrows and
-      rings from 32px. Furrows drawn at 16px only blur the side.
+      sky, fell, water and lid; the pale shoreline appears from 20px; the ring on the lid
+      from 32px.
     - AppIcon.svg: the 256px frame as vectors, for the website, a favicon, or a size the
       .ico lacks. It is written from this script rather than edited by hand, so the two
       cannot drift apart; change the geometry here and re-run.
 
-    Colours were chosen for both taskbar themes: the bark is a mid brown, not near-black,
-    so the silhouette still separates from a dark taskbar, and the amber top carries the
-    mark on both. The amber family is the app's accent (issue #2). DrawAppMark in
-    SQLClient.UI\App.cpp draws the 16px form in the title bar with the same colours.
+    The curves (the shore and the bottom rim) are drawn as polygons sampled from their
+    ellipses rather than as arcs, so that DrawAppMark in SQLClient.UI\App.cpp can draw the
+    16px form in the title bar from the same points with a plain polygon fill. Keep its
+    constants in step with these.
+
+    Colours were chosen for both taskbar themes: the fell is a mid brown and the water a mid
+    blue, neither near-black, so the silhouette separates from a dark taskbar, and the amber
+    lid carries the mark on both.
 
 .EXAMPLE
     .\Build\NewAppIcon.ps1
@@ -36,37 +46,40 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 
 # Palette - the only literals to change for a re-colour.
-$bark = "#7C5433"     # log side
-$furrow = "#4A301E"   # bark furrows
-$heart = "#D97706"    # cut face (the app's accent family)
-$ring = "#B45309"     # growth rings and pith
-$band = "#FDE6C4"     # the database disc line
+$sky = "#3A86A8"      # the side above the fell
+$fell = "#7C5433"     # the fell
+$water = "#245C78"    # the harbour
+$shore = "#FDE6C4"    # the shoreline (where the earlier icon had its database disc line)
+$lid = "#D97706"      # the top (the app's accent family)
+$ring = "#B45309"     # the ring on the lid
 $sizes = 16, 20, 24, 32, 40, 48, 64, 256
 
 # Geometry in grid units (0..16). Ellipses are centre + radii.
 $cx = 8; $rx = 6.5; $ry = 2.5
-$topY = 3.0          # centre of the cut face
-$bottomY = 13.0      # centre of the bottom edge
-$bandY = 8.6         # centre of the ellipse whose lower half is the band
-$rings = @(@(4.4, 1.7), @(2.4, 0.95))   # growth-ring radii (rx, ry)
-$pith = @(0.55, 0.25)
-# Furrows: x positions, each a gentle S so it reads as bark rather than ruled lines.
-$furrows = @(3.6, 5.9, 8.4, 10.7, 12.6)
-$wiggle = 0.35
+$topY = 3.0          # centre of the lid
+$bottomY = 13.0      # centre of the bottom rim
+$shoreY = 9.8        # centre of the ellipse whose lower half is the shore
+# The ridge, left edge to right edge: two summits, the right one the higher, both clear of
+# the lid (its lower edge is at y 5.3 where the right summit stands). The flanks meet the
+# shore above its ends, so the water takes the lower third of the side: with the shore at 11
+# it was a strip under the shoreline and the fell read as a brown bowl.
+$ridge = @(@(1.5, 9.5), @(5.3, 6.7), @(7.4, 8.4), @(10.2, 6.1), @(14.5, 9.1))
+$ringR = @(4.1, 1.45)
+$arcSteps = 24
 
-function EdgeY([double]$x, [double]$centreY) {
-    # The lower edge of an ellipse of the log's width centred at centreY, at x.
-    $t = ($x - $cx) / $rx
-    return $centreY + $ry * [Math]::Sqrt([Math]::Max(0, 1 - $t * $t))
+function ArcPoints([double]$centreY, [bool]$leftToRight) {
+    # The lower half of an ellipse of the cylinder's width centred at centreY.
+    $pts = for ($i = 0; $i -le $arcSteps; $i++) {
+        $a = [Math]::PI * $i / $arcSteps
+        , @(($cx - $rx * [Math]::Cos($a)), ($centreY + $ry * [Math]::Sin($a)))
+    }
+    if (-not $leftToRight) { [array]::Reverse($pts) }
+    return $pts   # unrolled into its points, so @(...) + @(...) joins two lists of points
 }
-
-function FurrowPoints([double]$x) {
-    # Start just under the cut face, end at the bottom edge; two control points sway the line.
-    $y0 = (EdgeY $x $topY) + 0.3
-    $y1 = (EdgeY $x $bottomY) - 0.5
-    $h = $y1 - $y0
-    return @(@($x, $y0), @(($x + $wiggle), ($y0 + $h / 3)), @(($x - $wiggle), ($y0 + 2 * $h / 3)), @($x, $y1))
-}
+# Fell: the ridge, then back along the shore. Water: the shore, then back along the bottom rim.
+$fellShape = @($ridge) + @(ArcPoints $shoreY $false)
+$waterShape = @(ArcPoints $shoreY $true) + @(ArcPoints $bottomY $false)
+$shoreLine = ArcPoints $shoreY $true
 
 function HexColor([string]$hex) { [System.Drawing.ColorTranslator]::FromHtml($hex) }
 
@@ -75,55 +88,43 @@ $frames = foreach ($size in $sizes) {
     $g = [System.Drawing.Graphics]::FromImage($bitmap)
     $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $g.Clear([System.Drawing.Color]::Transparent)
-    # 1/16 margin at 32px and up, none below, as before: at 16px every pixel is needed.
+    # 1/16 margin at 32px and up, none below: at 16px every pixel is needed.
     $margin = if ($size -ge 32) { $size / 16 } else { 0 }
     $u = ($size - 2 * $margin) / 16
     function P([double]$v) { [float]($margin + $v * $u) }
     function D([double]$v) { [float]($v * $u) }
+    # The comma keeps the typed array whole: returned bare, PowerShell unrolls it into objects
+    # and DrawLines can no longer choose its PointF[] overload.
+    function Pts($shape) { , [System.Drawing.PointF[]]@($shape | ForEach-Object { New-Object System.Drawing.PointF (P $_[0]), (P $_[1]) }) }
 
-    $sideBrush = New-Object System.Drawing.SolidBrush (HexColor $bark)
-    $g.FillRectangle($sideBrush, (P ($cx - $rx)), (P $topY), (D (2 * $rx)), (D ($bottomY - $topY)))
-    $g.FillEllipse($sideBrush, (P ($cx - $rx)), (P ($bottomY - $ry)), (D (2 * $rx)), (D (2 * $ry)))
-    $sideBrush.Dispose()
-
-    # Furrows and band are clipped to the log's outline: unclipped, the band's stroke stood
-    # out past both sides and the furrows' round caps hung below the bottom edge.
-    $outline = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $outline.FillMode = [System.Drawing.Drawing2D.FillMode]::Winding   # union, not the default even-odd
-    $outline.AddRectangle((New-Object System.Drawing.RectangleF (P ($cx - $rx)), (P $topY), (D (2 * $rx)), (D ($bottomY - $topY))))
-    $outline.AddEllipse((P ($cx - $rx)), (P ($bottomY - $ry)), (D (2 * $rx)), (D (2 * $ry)))
-    $g.SetClip($outline)
-
-    if ($size -ge 32) {
-        $pen = New-Object System.Drawing.Pen (HexColor $furrow), ([float][Math]::Max(1, $u * 0.45))
-        $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-        foreach ($fx in $furrows) {
-            $p = FurrowPoints $fx
-            $g.DrawBezier($pen, (P $p[0][0]), (P $p[0][1]), (P $p[1][0]), (P $p[1][1]), (P $p[2][0]), (P $p[2][1]), (P $p[3][0]), (P $p[3][1]))
-        }
-        $pen.Dispose()
-    }
+    $brush = New-Object System.Drawing.SolidBrush (HexColor $sky)
+    $g.FillRectangle($brush, (P ($cx - $rx)), (P $topY), (D (2 * $rx)), (D ($bottomY - $topY)))
+    $g.FillEllipse($brush, (P ($cx - $rx)), (P ($bottomY - $ry)), (D (2 * $rx)), (D (2 * $ry)))
+    $brush.Dispose()
+    $brush = New-Object System.Drawing.SolidBrush (HexColor $fell); $g.FillPolygon($brush, (Pts $fellShape)); $brush.Dispose()
+    $brush = New-Object System.Drawing.SolidBrush (HexColor $water); $g.FillPolygon($brush, (Pts $waterShape)); $brush.Dispose()
 
     if ($size -ge 20) {
-        $pen = New-Object System.Drawing.Pen (HexColor $band), ([float][Math]::Max(1, $u * 0.8))
-        $g.DrawArc($pen, (P ($cx - $rx)), (P ($bandY - $ry)), (D (2 * $rx)), (D (2 * $ry)), [float]0, [float]180)
+        # Clipped to the side: unclipped, the stroke's ends stand out past both edges.
+        $outline = New-Object System.Drawing.Drawing2D.GraphicsPath
+        $outline.FillMode = [System.Drawing.Drawing2D.FillMode]::Winding   # union, not the default even-odd
+        $outline.AddRectangle((New-Object System.Drawing.RectangleF (P ($cx - $rx)), (P $topY), (D (2 * $rx)), (D ($bottomY - $topY))))
+        $outline.AddEllipse((P ($cx - $rx)), (P ($bottomY - $ry)), (D (2 * $rx)), (D (2 * $ry)))
+        $g.SetClip($outline)
+        $pen = New-Object System.Drawing.Pen (HexColor $shore), ([float][Math]::Max(1, $u * 0.7))
+        $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+        $g.DrawLines($pen, (Pts $shoreLine))
         $pen.Dispose()
+        $g.ResetClip(); $outline.Dispose()
     }
-    $g.ResetClip(); $outline.Dispose()
 
-    $topBrush = New-Object System.Drawing.SolidBrush (HexColor $heart)
-    $g.FillEllipse($topBrush, (P ($cx - $rx)), (P ($topY - $ry)), (D (2 * $rx)), (D (2 * $ry)))
-    $topBrush.Dispose()
+    $brush = New-Object System.Drawing.SolidBrush (HexColor $lid)
+    $g.FillEllipse($brush, (P ($cx - $rx)), (P ($topY - $ry)), (D (2 * $rx)), (D (2 * $ry)))
+    $brush.Dispose()
     if ($size -ge 32) {
-        $pen = New-Object System.Drawing.Pen (HexColor $ring), ([float][Math]::Max(1, $u * 0.35))
-        foreach ($r in $rings) {
-            $g.DrawEllipse($pen, (P ($cx - $r[0])), (P ($topY - $r[1])), (D (2 * $r[0])), (D (2 * $r[1])))
-        }
+        $pen = New-Object System.Drawing.Pen (HexColor $ring), ([float][Math]::Max(1, $u * 0.4))
+        $g.DrawEllipse($pen, (P ($cx - $ringR[0])), (P ($topY - $ringR[1])), (D (2 * $ringR[0])), (D (2 * $ringR[1])))
         $pen.Dispose()
-        $pithBrush = New-Object System.Drawing.SolidBrush (HexColor $ring)
-        $g.FillEllipse($pithBrush, (P ($cx - $pith[0])), (P ($topY - $pith[1])), (D (2 * $pith[0])), (D (2 * $pith[1])))
-        $pithBrush.Dispose()
     }
     $g.Dispose()
 
@@ -155,30 +156,22 @@ Write-Host "Wrote $OutFile ($($frames.Count) sizes)"
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
 function S([double]$v) { (16 + $v * 14).ToString("0.##", $inv) }
 function L([double]$v) { ($v * 14).ToString("0.##", $inv) }
+function SvgPoints($shape) { ($shape | ForEach-Object { "$(S $_[0]) $(S $_[1])" }) -join " L " }
 $svg = New-Object System.Text.StringBuilder
 [void]$svg.AppendLine('<?xml version="1.0" encoding="UTF-8"?>')
-[void]$svg.AppendLine('<!-- Harborfell SQL application mark. Generated by Build\NewAppIcon.ps1 (issue #80): edit the script, not this file. -->')
+[void]$svg.AppendLine('<!-- Harborfell SQL application mark. Generated by Build\NewAppIcon.ps1 (issue #137): edit the script, not this file. -->')
 [void]$svg.AppendLine('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">')
-[void]$svg.AppendLine("  <rect x=""$(S ($cx - $rx))"" y=""$(S $topY)"" width=""$(L (2 * $rx))"" height=""$(L ($bottomY - $topY))"" fill=""$bark""/>")
-[void]$svg.AppendLine("  <ellipse cx=""$(S $cx)"" cy=""$(S $bottomY)"" rx=""$(L $rx)"" ry=""$(L $ry)"" fill=""$bark""/>")
-[void]$svg.AppendLine('  <clipPath id="log">')
+[void]$svg.AppendLine('  <clipPath id="side">')
 [void]$svg.AppendLine("    <rect x=""$(S ($cx - $rx))"" y=""$(S $topY)"" width=""$(L (2 * $rx))"" height=""$(L ($bottomY - $topY))""/>")
 [void]$svg.AppendLine("    <ellipse cx=""$(S $cx)"" cy=""$(S $bottomY)"" rx=""$(L $rx)"" ry=""$(L $ry)""/>")
 [void]$svg.AppendLine('  </clipPath>')
-[void]$svg.AppendLine('  <g clip-path="url(#log)">')
-[void]$svg.AppendLine("  <g fill=""none"" stroke=""$furrow"" stroke-width=""$(L 0.45)"" stroke-linecap=""round"">")
-foreach ($fx in $furrows) {
-    $p = FurrowPoints $fx
-    [void]$svg.AppendLine("    <path d=""M $(S $p[0][0]) $(S $p[0][1]) C $(S $p[1][0]) $(S $p[1][1]) $(S $p[2][0]) $(S $p[2][1]) $(S $p[3][0]) $(S $p[3][1])""/>")
-}
-[void]$svg.AppendLine('  </g>')
-[void]$svg.AppendLine("  <path d=""M $(S ($cx - $rx)) $(S $bandY) A $(L $rx) $(L $ry) 0 0 0 $(S ($cx + $rx)) $(S $bandY)"" fill=""none"" stroke=""$band"" stroke-width=""$(L 0.8)""/>")
-[void]$svg.AppendLine('  </g>')
-[void]$svg.AppendLine("  <ellipse cx=""$(S $cx)"" cy=""$(S $topY)"" rx=""$(L $rx)"" ry=""$(L $ry)"" fill=""$heart""/>")
-foreach ($r in $rings) {
-    [void]$svg.AppendLine("  <ellipse cx=""$(S $cx)"" cy=""$(S $topY)"" rx=""$(L $r[0])"" ry=""$(L $r[1])"" fill=""none"" stroke=""$ring"" stroke-width=""$(L 0.35)""/>")
-}
-[void]$svg.AppendLine("  <ellipse cx=""$(S $cx)"" cy=""$(S $topY)"" rx=""$(L $pith[0])"" ry=""$(L $pith[1])"" fill=""$ring""/>")
+[void]$svg.AppendLine("  <rect x=""$(S ($cx - $rx))"" y=""$(S $topY)"" width=""$(L (2 * $rx))"" height=""$(L ($bottomY - $topY))"" fill=""$sky""/>")
+[void]$svg.AppendLine("  <ellipse cx=""$(S $cx)"" cy=""$(S $bottomY)"" rx=""$(L $rx)"" ry=""$(L $ry)"" fill=""$sky""/>")
+[void]$svg.AppendLine("  <path d=""M $(SvgPoints $fellShape) Z"" fill=""$fell""/>")
+[void]$svg.AppendLine("  <path d=""M $(SvgPoints $waterShape) Z"" fill=""$water""/>")
+[void]$svg.AppendLine("  <path d=""M $(SvgPoints $shoreLine)"" fill=""none"" stroke=""$shore"" stroke-width=""$(L 0.7)"" stroke-linejoin=""round"" clip-path=""url(#side)""/>")
+[void]$svg.AppendLine("  <ellipse cx=""$(S $cx)"" cy=""$(S $topY)"" rx=""$(L $rx)"" ry=""$(L $ry)"" fill=""$lid""/>")
+[void]$svg.AppendLine("  <ellipse cx=""$(S $cx)"" cy=""$(S $topY)"" rx=""$(L $ringR[0])"" ry=""$(L $ringR[1])"" fill=""none"" stroke=""$ring"" stroke-width=""$(L 0.4)""/>")
 [void]$svg.AppendLine('</svg>')
 [System.IO.File]::WriteAllText($SvgFile, $svg.ToString())
 Write-Host "Wrote $SvgFile"

@@ -880,6 +880,9 @@ are separate, and are the same in every theme.
 
 ## The application icon (2026-12-22, issue #80)
 
+Replaced by a harbour-and-fell cylinder in issue #137 (see "A new icon for Harborfell"); this
+section describes the log, and how the icon is made, which is unchanged.
+
 - The placeholder was a plain amber database cylinder. The icon is now a cut log of
   ironbark standing on end. The furrowed bark is the side and the amber heartwood, with
   growth rings, is the top. It keeps the cylinder silhouette, so it still reads as a
@@ -2810,5 +2813,35 @@ can't be changed, so two things cover it:
 length of `IRONBARK_SSH`. After a plain text rename it would have matched only the first 12
 characters of `HARBORFELL_SSH`. The lengths now come from the literals.
 
-**Not renamed.** The icon is still the cut log of #80, and its notes still describe the tree.
-The CMake projects and the exe keep their working names, as before.
+**Not renamed.** The icon was still the cut log of #80 when 1.2.0 shipped; issue #137 replaced
+it (next section). The CMake projects and the exe keep their working names, as before.
+
+## A new icon for Harborfell (2026-12-24, issue #137)
+
+The cut ironbark log (issue #80, above) meant nothing once the product was Harborfell SQL.
+The new mark keeps the database cylinder and draws the name on its side: Harborfell is a
+harbour under a fell. A sky-blue band, a fell with two summits, harbour water below it, and
+the amber lid on top. The section on #80 still holds for how the icon is made: detail added
+per size rather than scaled, the SVG written by the same script, colours that hold on both
+taskbars.
+
+- **Chosen from four drafts**, shown at 16 to 48px on dark and light: a lighthouse whose tower
+  is striped like a database, a fell on a rounded tile, this one, and a harbour seen from above
+  with two breakwater arms. The lighthouse's beams turned to noise below 32px. The tile read
+  best at every size but said nothing about databases, and its dark tile vanished on a dark
+  taskbar. The harbour arms lost their water lines when small.
+- **The shore is an arc parallel to the rim**, so the water reads as the inside of the
+  cylinder and not a flat stripe across it. The first version put the shore's centre at 11 on
+  the 16-unit grid; the water was then a strip under the shoreline and the fell read as a
+  brown bowl. At 9.8, with the fell's flanks raised to meet it, the water takes the lower
+  third of the side.
+- **The curves are sampled polygons**, not arcs, in both the script and `DrawAppMark`
+  (App.cpp), so the title bar draws the 16px form from the same points with one polygon fill
+  (`Ui::FillPolygon`, added for it). The constants are repeated in the two places, with a
+  comment in each.
+- **Per size:** 16px is sky, fell, water and lid. The pale shoreline comes in at 20px and the
+  ring on the lid at 32px, as the band and rings did on the log.
+- **Two PowerShell traps in the script.** `return , $pts` kept a point list wrapped, so
+  `@(a) + @(b)` joined two lists rather than their points. A typed `PointF[]` returned bare is
+  unrolled into objects, after which `Graphics.DrawLines` cannot pick its `PointF[]` overload
+  (`FillPolygon` happened to cope, which hid it until the 20px frame).

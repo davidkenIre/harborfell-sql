@@ -146,6 +146,8 @@ public:
     void FillRound(const Rect& r, float radius, Color c);
     void StrokeRound(const Rect& r, float radius, Color c, float width = 1);
     void FillCircle(float cx, float cy, float radius, Color c);
+    // A closed polygon, filled; curves come in as sampled points (the app mark, issue #137).
+    void FillPolygon(std::span<const D2D1_POINT_2F> points, Color c);
     void StrokeCircle(float cx, float cy, float radius, Color c, float width = 1);
     void Line(float x1, float y1, float x2, float y2, Color c, float width = 1);
     void Text(std::wstring_view text, const Rect& r, Font font, Color c,

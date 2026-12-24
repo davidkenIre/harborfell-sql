@@ -75,16 +75,35 @@ std::wstring Preview(std::wstring_view sql, size_t max = 80) {
 std::wstring Document::DisplayTitle() const { return title; }
 
 void DrawAppMark(Ui& ui, float x, float y, float size) {
-    // Build\NewAppIcon.ps1's 16px frame, on the same 16-unit grid: the cut log with bark side
-    // and amber heartwood top (issue #80). The script's furrows, band and rings start at 20 and
-    // 32px, so none of them belong at this size.
+    // Build\NewAppIcon.ps1's 16px frame, on the same 16-unit grid and from the same constants:
+    // a database cylinder whose side is a fell rising out of harbour water, under an amber lid
+    // (issue #137; it replaced the cut ironbark log of issue #80). The script draws the shore
+    // and rim as sampled polygons for exactly this reason, so the two cannot differ. Its pale
+    // shoreline and lid ring start at 20 and 32px, so neither belongs at this size.
+    constexpr float cx = 8, rx = 6.5f, ry = 2.5f, topY = 3, bottomY = 13, shoreY = 9.8f;
+    constexpr D2D1_POINT_2F ridge[] = {{1.5f, 9.5f}, {5.3f, 6.7f}, {7.4f, 8.4f}, {10.2f, 6.1f}, {14.5f, 9.1f}};
+    constexpr int arcSteps = 24;
     const float u = size / 16;
-    const float left = x + 1.5f * u, w = 13 * u, capH = 5 * u;
-    const float y0 = y + 0.5f * u, y1 = y + 15.5f * u - capH;
-    const Color side = Rgb(0x7C5433), top = Rgb(0xD97706);
-    ui.Fill(D2D1::RectF(left, y0 + capH / 2, left + w, y1 + capH / 2), side);
-    ui.dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(left + w / 2, y1 + capH / 2), w / 2, capH / 2), ui.Brush(side));
-    ui.dc->FillEllipse(D2D1::Ellipse(D2D1::Point2F(left + w / 2, y0 + capH / 2), w / 2, capH / 2), ui.Brush(top));
+    auto at = [&](float gx, float gy) { return D2D1::Point2F(x + gx * u, y + gy * u); };
+    // The lower half of an ellipse of the cylinder's width centred at centreY, appended.
+    auto arc = [&](std::vector<D2D1_POINT_2F>& out, float centreY, bool leftToRight) {
+        for (int i = 0; i <= arcSteps; ++i) {
+            const float a = 3.14159265f * static_cast<float>(leftToRight ? i : arcSteps - i) / arcSteps;
+            out.push_back(at(cx - rx * std::cos(a), centreY + ry * std::sin(a)));
+        }
+    };
+    const Color sky = Rgb(0x3A86A8), fell = Rgb(0x7C5433), water = Rgb(0x245C78), lid = Rgb(0xD97706);
+    ui.Fill(D2D1::RectF(x + (cx - rx) * u, y + topY * u, x + (cx + rx) * u, y + bottomY * u), sky);
+    ui.dc->FillEllipse(D2D1::Ellipse(at(cx, bottomY), rx * u, ry * u), ui.Brush(sky));
+    std::vector<D2D1_POINT_2F> shape;
+    for (const auto& p : ridge) shape.push_back(at(p.x, p.y));
+    arc(shape, shoreY, false);
+    ui.FillPolygon(shape, fell);
+    shape.clear();
+    arc(shape, shoreY, true);
+    arc(shape, bottomY, false);
+    ui.FillPolygon(shape, water);
+    ui.dc->FillEllipse(D2D1::Ellipse(at(cx, topY), rx * u, ry * u), ui.Brush(lid));
 }
 
 wchar_t ObjectGlyph(sqc::ObjectType type) {
