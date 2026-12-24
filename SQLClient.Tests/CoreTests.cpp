@@ -5,6 +5,7 @@
 #include <sstream>
 #include <string>
 
+#include "Code.h"
 #include "Completion.h"
 #include "Find.h"
 #include "Format.h"
@@ -360,6 +361,75 @@ TEST(SchemaCompareMatchesPartsByWhatTheyAre) {
     const auto d = DiffLines({"a", "b", "c"}, {"a", "c", "d"});
     CHECK(d.size() == 4 && d[0] == std::make_pair(0, 0) && d[1] == std::make_pair(1, -1) && d[2] == std::make_pair(2, 1) &&
           d[3] == std::make_pair(-1, 2));
+}
+
+// Issue #111: a schema's tables against their files in the git folder.
+TEST(SchemaCompareWithGitFolderFiles) {
+    using namespace sqc::compare;
+    using sqc::Dialect;
+    using Column = sqc::design::Column;
+    using Table = sqc::design::Table;
+    auto col = [](std::string name, std::string type, bool nullable = true, bool key = false) {
+        Column c;
+        c.name = c.original = std::move(name);
+        c.type = std::move(type);
+        c.nullable = nullable;
+        c.key = key;
+        return c;
+    };
+    Table orders;
+    orders.schema = "DEV";
+    orders.name = "ORDERS";
+    orders.columns = {col("ID", "NUMBER(10)", false, true), col("CUST", "NUMBER(10)")};
+    orders.foreignKeys = {{"ORDERS_CUST_FK", "CUST", "DEV.CUSTOMERS", "ID", "", "ORDERS_CUST_FK"}};
+    Table customers;
+    customers.schema = "DEV";
+    customers.name = "CUSTOMERS";
+    customers.columns = {col("ID", "NUMBER(10)", false, true)};
+    Table notes = customers;
+    notes.name = "NOTES";
+
+    // The file names neither the schema nor the schema of a table of its own it refers to, so a
+    // file committed from DEV is the same file for LIVE.
+    const std::string file = TableFile(orders, Dialect::Oracle);
+    CHECK(file.find("\"DEV\"") == std::string::npos && file.find("DEV.") == std::string::npos);
+    CHECK(file.find("CREATE TABLE \"ORDERS\"") != std::string::npos);
+    CHECK(file.find("REFERENCES \"CUSTOMERS\"") != std::string::npos);
+    Table live = orders;
+    live.schema = "LIVE";
+    live.foreignKeys[0].refTable = "LIVE.CUSTOMERS";
+    CHECK(TableFile(live, Dialect::Oracle) == file);
+
+    // As committed: CRLF and a BOM, which don't count. CUSTOMERS' file has a column the table
+    // lacks; OLD_STUFF has a file and no table; NOTES has a table and no file.
+    std::string crlf = "\xEF\xBB\xBF";
+    for (char c : file) crlf += c == '\n' ? std::string("\r\n") : std::string(1, c);
+    std::string changed = TableFile(customers, Dialect::Oracle);
+    changed.insert(changed.find("NOT NULL") + 8, ",\n  \"EXTRA\" NUMBER");
+    const std::map<std::string, std::string> files = {
+        {"orders", crlf}, {"CUSTOMERS", changed}, {"OLD_STUFF", "CREATE TABLE OLD_STUFF (ID NUMBER);\n"}};
+    const auto entries = CompareWithFiles({orders, customers, notes}, files, Dialect::Oracle);
+    CHECK_EQ(entries.size(), 4u);
+    CHECK(entries[0].name == "CUSTOMERS" && entries[0].status == Status::Differs);
+    CHECK(entries[0].differences.size() == 1 && entries[0].differences[0].find("1 line") != std::string::npos);
+    CHECK(entries[0].statements.empty());  // never a script from a file
+    CHECK(entries[1].name == "NOTES" && entries[1].status == Status::OnlySource && entries[1].targetDdl.empty());
+    CHECK(entries[2].name == "OLD_STUFF" && entries[2].status == Status::OnlyTarget && entries[2].sourceDdl.empty());
+    CHECK(entries[3].name == "ORDERS" && entries[3].status == Status::Same);
+    CHECK(entries[3].targetDdl.find('\r') == std::string::npos);  // shown without the CRs
+
+    // The layout: <SCHEMA>\table\<NAME>.sql, and nothing else is a table's file.
+    using namespace sqc::code;
+    CHECK(TablePath(L"DEV", L"ORDERS") == L"DEV\\table\\ORDERS.sql");
+    CHECK(TablePath(L"DEV", L"A/B") == L"DEV\\table\\A%2FB.sql");
+    const auto p = ParseTablePath(L"DEV/table/A%2FB.SQL");
+    CHECK(p && p->schema == L"DEV" && p->name == L"A/B");
+    CHECK(!ParseTablePath(L"DEV\\view\\V.sql"));
+    CHECK(!ParseTablePath(L"DEV\\table\\T.txt"));
+    CHECK(!ParseTablePath(L"_Scripts\\table\\T.sql"));
+    CHECK(!ParseTablePath(L"DEV\\table\\sub\\T.sql"));
+    // Not code: no code tab, deploy or sync ever takes a table's file for one.
+    CHECK(!ParsePath(L"DEV\\table\\ORDERS.sql", sqc::EngineKind::Oracle, DefaultExtensions(sqc::EngineKind::Oracle)));
 }
 
 // Issue #85: which results can be edited, and the SQL that saves the edits.

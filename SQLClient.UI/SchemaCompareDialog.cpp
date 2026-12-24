@@ -12,10 +12,17 @@
 // the change-request steps there if the user wants them. A compare that ran its own DDL would
 // be a second, quieter way to change a live schema; the editor is the one way.
 //
-// Comparing against the git folder (also in the issue) is not here: tables are kept out of it
-// on purpose (Code.h, issue #17), so there is nothing to compare with. See issue #111.
+// The target can also be the git folder (issue #111): the table files the Database export page
+// writes, <SCHEMA>\table\<NAME>.sql. Those are compared as text with what the designer would write
+// for each table now (compare::CompareWithFiles), and give no script: making a table match a
+// file would mean parsing the file, and a file is never deployed (Code.h). What it answers is
+// "has this schema drifted from what is committed", and the diff shows where. The files are
+// read from the working copy, as they are on disk, so an export copied in but not committed
+// yet already counts.
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 
 #include "App.h"
 #include "FileLog.h"
@@ -45,6 +52,22 @@ std::vector<std::string> Lines(const std::string& s) {
 
 }  // namespace
 
+namespace {
+
+// The schema folders under the instance root that hold table files (issue #111), decoded.
+std::vector<std::string> GitTableSchemas(const std::wstring& root) {
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code e2;
+        if (!it->is_directory(e2) || !std::filesystem::is_directory(it->path() / sqc::code::kTableFolder, e2)) continue;
+        out.push_back(Narrow(sqc::code::DecodeFileName(it->path().filename().wstring())));
+    }
+    return out;
+}
+
+}  // namespace
+
 std::wstring App::CompareSideLabel(uint64_t workspace, const std::string& schema) {
     Workspace* w = FindWorkspaceById(workspace);
     return (w ? w->current.name : std::wstring(L"(closed)")) + L"  \u00B7  " + Widen(schema);
@@ -58,6 +81,7 @@ void App::OpenCompare(const std::string& schema) {
     g.openedAt = ui.now;
     g.sourceWs = ws_->id;
     g.sourceSchema = schema;
+    if (git.Ready()) g.gitFolder = git.folder;
     // A first guess at the target: another connection of the same engine, at the schema of the
     // same name if it has one, else its own schema. Failing that, nothing: the user picks.
     const sqc::Dialect d = CurrentDialect();
@@ -69,6 +93,12 @@ void App::OpenCompare(const std::string& schema) {
             if (_stricmp(s.name.c_str(), schema.c_str()) == 0) g.targetSchema = s.name;
         break;
     }
+    // No other connection, but a git folder: the schema's own table files (issue #111).
+    if (g.targetWs == 0 && !g.gitFolder.empty()) {
+        g.targetWs = g.sourceWs;
+        g.targetGit = true;
+        g.targetSchema = schema;
+    }
     Invalidate();
 }
 
@@ -79,6 +109,33 @@ void App::StartCompare() {
     g.error.clear();
     g.entries.clear();
     g.diffFor = -1;
+    if (g.targetGit) {  // issue #111
+        if (!s || !s->connected || !s->session_) {
+            g.error = L"The connection needs to be open.";
+            return;
+        }
+        namespace fs = std::filesystem;
+        g.files.clear();
+        const fs::path dir = fs::path(g.gitFolder) / sqc::code::EncodeFileName(Widen(g.targetSchema)) / sqc::code::kTableFolder;
+        std::error_code ec;
+        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+            const auto p = sqc::code::ParseTablePath(sqc::code::EncodeFileName(Widen(g.targetSchema)) + L"\\" + sqc::code::kTableFolder +
+                                                     L"\\" + it->path().filename().wstring());
+            std::error_code e2;
+            if (!p || !it->is_regular_file(e2)) continue;
+            std::ifstream in(it->path(), std::ios::binary);
+            g.files[Narrow(p->name)] = std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        }
+        g.source.clear();
+        g.sourceRequest = g_compareRequest++;
+        g.targetRequest = 0;
+        g.loading = 1;
+        s->session_->LoadDesigns(g.sourceRequest, g.sourceSchema);
+        FileLog::Write(L"Schema compare: %s against the git folder (%zu table file(s) for %S)", CompareSideLabel(g.sourceWs, g.sourceSchema).c_str(),
+                       g.files.size(), g.targetSchema.c_str());
+        Invalidate();
+        return;
+    }
     if (!s || !t || !s->connected || !t->connected || !s->session_ || !t->session_) {
         g.error = L"Both connections need to be open.";
         return;
@@ -111,7 +168,8 @@ bool App::OnCompareDesigns(const sqc::SessionEvent& e) {
     (e.run == g.sourceRequest ? g.sourceRequest : g.targetRequest) = 0;
     if (--g.loading == 0 && g.error.empty()) {
         g.dialect = CurrentDialect();  // the workspace it came on: both are the same engine
-        g.entries = compare::Compare(g.source, g.target, g.targetSchema, g.dialect);
+        g.entries = g.targetGit ? compare::CompareWithFiles(g.source, g.files, g.dialect)
+                                : compare::Compare(g.source, g.target, g.targetSchema, g.dialect);
         g.selected = 0;
         // Start on the first table that differs: the identical ones are hidden to begin with.
         for (size_t i = 0; i < g.entries.size(); ++i)
@@ -201,7 +259,9 @@ void App::PaintCompare(float w, float h) {
     const float tx = L + 440;
     ui.Text(L"Target", D2D1::RectF(tx, y + 6, tx + 56, y + 28), Font::Body, t.textSecondary);
     const Rect pick = MakeRect(tx + 56, y, 380, 32);
-    const std::wstring picked = g.targetWs ? CompareSideLabel(g.targetWs, g.targetSchema) : std::wstring(L"Pick a connection and schema");
+    const std::wstring picked = g.targetGit  ? L"Git folder  \u00B7  " + Widen(g.targetSchema)
+                                : g.targetWs ? CompareSideLabel(g.targetWs, g.targetSchema)
+                                             : std::wstring(L"Pick a connection and schema");
     if (ui.Button(MakeId("compare.target"), pick, picked + L"  \u25BE", 0, ButtonStyle::Standard, g.loading == 0)) {
         std::vector<MenuItem> items;
         Workspace* source = FindWorkspaceById(g.sourceWs);
@@ -217,11 +277,27 @@ void App::PaintCompare(float w, float h) {
                 items.push_back({ws->current.name + L"  \u00B7  " + Widen(n), {}, id == g.targetWs && n == g.targetSchema, true,
                                  [this, id, n] {
                                      comparer_.targetWs = id;
+                                     comparer_.targetGit = false;
                                      comparer_.targetSchema = n;
                                      comparer_.entries.clear();
                                      comparer_.error.clear();
                                  }});
             }
+        }
+        // The git folder's table files (issue #111): this schema's first, then any other schema
+        // folder that has them (a file committed from DEV compared with TEST).
+        if (!g.gitFolder.empty()) {
+            std::vector<std::string> names = {g.sourceSchema};
+            for (const auto& n : GitTableSchemas(g.gitFolder))
+                if (_stricmp(n.c_str(), g.sourceSchema.c_str()) != 0) names.push_back(n);
+            for (const auto& n : names)
+                items.push_back({L"Git folder  \u00B7  " + Widen(n), {}, g.targetGit && n == g.targetSchema, true, [this, n] {
+                                     comparer_.targetWs = comparer_.sourceWs;
+                                     comparer_.targetGit = true;
+                                     comparer_.targetSchema = n;
+                                     comparer_.entries.clear();
+                                     comparer_.error.clear();
+                                 }});
         }
         if (items.empty()) items.push_back({L"No other schema of this engine is open", {}, false, false, [] {}});
         ShowMenu(std::move(items), &pick);
@@ -244,9 +320,11 @@ void App::PaintCompare(float w, float h) {
         ui.StrokeRound(Inflate(r, -0.5f, -0.5f), 4, t.cardStroke);
     }
     if (g.loading > 0 || g.entries.empty()) {
-        std::wstring note = g.loading > 0     ? L"Reading the tables of both schemas\u2026"
+        std::wstring note = g.loading > 0     ? (g.targetGit ? L"Reading the schema's tables\u2026" : L"Reading the tables of both schemas\u2026")
                             : !g.error.empty() ? g.error
                             : g.targetWs == 0  ? L"Open the other connection in a workspace of its own, then pick it as the target."
+                            : g.targetGit      ? L"Compare sets the schema's tables against their files in the git folder, which the "
+                                                 L"Database export page writes. Nothing is changed."
                                                : L"Compare reads both schemas' tables. Nothing is changed.";
         if (g.loading == 0 && g.error.empty() && g.targetWs != 0 && g.sourceRequest == 0 && !g.source.empty() && g.entries.empty())
             note = L"Neither schema has any tables.";
@@ -319,8 +397,8 @@ void App::PaintCompare(float w, float h) {
         ui.PopClip();
         dy += wh + 12;
         const float half = (DR - DL - 12) / 2;
-        ui.Text(L"Source", D2D1::RectF(DL, dy, DL + half, dy + 18), Font::CaptionStrong, t.textSecondary);
-        ui.Text(L"Target", D2D1::RectF(DL + half + 12, dy, DR, dy + 18), Font::CaptionStrong, t.textSecondary);
+        ui.Text(g.targetGit ? L"Database" : L"Source", D2D1::RectF(DL, dy, DL + half, dy + 18), Font::CaptionStrong, t.textSecondary);
+        ui.Text(g.targetGit ? L"Git folder" : L"Target", D2D1::RectF(DL + half + 12, dy, DR, dy + 18), Font::CaptionStrong, t.textSecondary);
         dy += 22;
         ui.Line(dr.left, dy, dr.right, dy, t.divider);
         const Rect view = D2D1::RectF(dr.left + 1, dy + 1, dr.right - 12, dr.bottom - 2);
@@ -353,7 +431,12 @@ void App::PaintCompare(float w, float h) {
     // Footer.
     const float by = d.bottom - footerH + 20;
     std::wstring status;
-    if (!g.entries.empty())
+    if (!g.entries.empty() && g.targetGit)
+        status = std::to_wstring(counts[static_cast<int>(compare::Status::Differs)]) + L" differ  \u00B7  " +
+                 std::to_wstring(counts[static_cast<int>(compare::Status::OnlySource)]) + L" not in git  \u00B7  " +
+                 std::to_wstring(counts[static_cast<int>(compare::Status::OnlyTarget)]) + L" only in git  \u00B7  " +
+                 std::to_wstring(counts[static_cast<int>(compare::Status::Same)]) + L" the same";
+    else if (!g.entries.empty())
         status = std::to_wstring(counts[static_cast<int>(compare::Status::OnlySource)]) + L" to create  \u00B7  " +
                  std::to_wstring(counts[static_cast<int>(compare::Status::Differs)]) + L" to change  \u00B7  " +
                  std::to_wstring(counts[static_cast<int>(compare::Status::OnlyTarget)]) + L" only in the target  \u00B7  " +
@@ -366,8 +449,23 @@ void App::PaintCompare(float w, float h) {
                               counts[static_cast<int>(compare::Status::OnlyTarget)] > 0;
     const Id openId = MakeId("compare.open");
     const Rect openR = MakeRect(R - 110 - 8 - 220, by, 220, 32);
-    if (ui.Button(openId, openR, L"Open script in editor", L'\uE8A7', ButtonStyle::Accent, anything && g.loading == 0))
-        Defer([this] { OpenCompareScript(); });
-    if (ui.Hovered(openId, openR)) ui.Tooltip(L"A new tab on the target's connection. Nothing is run.");
+    if (g.targetGit) {  // no script from a file (issue #111): the way to update the files is the export
+        if (ui.Button(openId, openR, L"Database export\u2026", L'\uEDE1', ButtonStyle::Standard, g.loading == 0)) {
+            g.open = false;
+            ui.focus = 0;
+            // The Database export page (issue #28), with only this schema ticked, as the schema
+            // menu's Export code to git opens it.
+            Defer([this, schema = g.sourceSchema] {
+                dbExport.schemas = {schema};
+                dbExport.schemasChosen = true;
+                Navigate(Page::Export);
+            });
+        }
+        if (ui.Hovered(openId, openR)) ui.Tooltip(L"Export the schema and copy the table files you choose into the git folder.");
+    } else {
+        if (ui.Button(openId, openR, L"Open script in editor", L'\uE8A7', ButtonStyle::Accent, anything && g.loading == 0))
+            Defer([this] { OpenCompareScript(); });
+        if (ui.Hovered(openId, openR)) ui.Tooltip(L"A new tab on the target's connection. Nothing is run.");
+    }
     ui.Text(status, D2D1::RectF(L, by + 4, openR.left - 12, by + 28), Font::Body, t.textSecondary);
 }

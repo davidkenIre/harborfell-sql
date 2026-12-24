@@ -16,6 +16,11 @@
 // The schema level is there because one instance holds many schemas and two of them can each
 // have a procedure of the same name. Tables and materialized views are deliberately not code:
 // they hold data, and making one match a file means ALTERs or a rebuild, not a replace.
+//
+// Tables do have files since issue #111, but not as code: <SCHEMA>\table\<NAME>.sql holds the
+// CREATE TABLE the table designer would write (sqc::compare::TableFile), so schema compare can
+// set a schema against what is committed. ParsePath still says "not code" for them, so no code
+// tab, deploy or sync ever runs one; TablePath and ParseTablePath are their own layout.
 
 #include <map>
 #include <optional>
@@ -77,6 +82,16 @@ struct PathInfo {
 // The object a file under the instance root holds, or nullopt when the path is not in the
 // layout (wrong folder, an extension not listed for that kind, a kind the engine lacks).
 std::optional<PathInfo> ParsePath(std::wstring_view relative, EngineKind engine, const Extensions& extensions);
+
+// A table's file (issue #111): relative to the instance root, always .sql. Not a Kind, so not in
+// the Settings extension lists: nothing is deployed from it, and one extension keeps "is this
+// table in git" a single lookup.
+inline constexpr wchar_t kTableFolder[] = L"table";
+std::wstring TablePath(std::wstring_view schema, std::wstring_view name);
+struct TablePathInfo {
+    std::wstring schema, name;
+};
+std::optional<TablePathInfo> ParseTablePath(std::wstring_view relative);
 
 // The CREATE statement's header: "CREATE [OR REPLACE] [EDITIONABLE] [DEFINER=...] VIEW s.v".
 struct Header {

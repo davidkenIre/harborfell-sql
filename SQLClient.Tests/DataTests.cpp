@@ -1642,6 +1642,25 @@ TEST(SessionExportsEveryCodeObjectToItsFile) {
     const std::string trigger = read(folder + L"\\main\\trigger\\t_ins.sql");
     CHECK(trigger.find("CREATE TRIGGER t_ins") == 0);
     CHECK(trigger.find("\r\n") != std::string::npos);  // CRLF, as the editor saves
+
+    // With tables (issue #111): the table's CREATE TABLE too, in main\table, and what schema
+    // compare reads from the database is the same as that file.
+    probe.events.clear();
+    probe.session.ExportCode(8, {"main"}, folder, ext, std::make_shared<std::atomic<bool>>(false), {}, true);
+    CHECK(probe.WaitFor([&] { return probe.Has(SessionEvent::Type::ExportFinished); }));
+    for (const auto& e : probe.events)
+        if (e.type == SessionEvent::Type::ExportFinished) CHECK(!e.error && e.count == 3u && e.names.empty());
+    const std::string table = read(folder + L"\\main\\table\\t.sql");
+    CHECK(table.find("CREATE TABLE") == 0 && table.find("\r\n") != std::string::npos);
+    CHECK(table.find("main") == std::string::npos);  // unqualified
+    probe.events.clear();
+    probe.session.LoadDesigns(9, "main");
+    CHECK(probe.WaitFor([&] { return probe.Has(SessionEvent::Type::Designs); }));
+    for (const auto& e : probe.events)
+        if (e.type == SessionEvent::Type::Designs) {
+            const auto entries = compare::CompareWithFiles(e.designs, {{"t", table}}, Dialect::Sqlite);
+            CHECK(entries.size() == 1 && entries[0].status == compare::Status::Same);
+        }
     std::filesystem::remove_all(folder, ec);
 }
 namespace {

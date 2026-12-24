@@ -302,6 +302,28 @@ std::optional<PathInfo> ParsePath(std::wstring_view relative, EngineKind engine,
     return std::nullopt;
 }
 
+std::wstring TablePath(std::wstring_view schema, std::wstring_view name) {
+    return EncodeFileName(schema) + L"\\" + kTableFolder + L"\\" + EncodeFileName(name) + L".sql";
+}
+
+std::optional<TablePathInfo> ParseTablePath(std::wstring_view relative) {
+    std::vector<std::wstring> parts;
+    std::wstring cur;
+    for (wchar_t c : relative) {
+        if (c == L'\\' || c == L'/') {
+            if (!cur.empty()) parts.push_back(cur);
+            cur.clear();
+        } else {
+            cur += c;
+        }
+    }
+    if (!cur.empty()) parts.push_back(cur);
+    if (parts.size() != 3 || EqualsNoCase(parts[0], kScriptsFolder) || !EqualsNoCase(parts[1], kTableFolder)) return std::nullopt;
+    const std::wstring& file = parts[2];
+    if (file.size() <= 4 || !EqualsNoCase(std::wstring_view(file).substr(file.size() - 4), L".sql")) return std::nullopt;
+    return TablePathInfo{DecodeFileName(parts[0]), DecodeFileName(std::wstring_view(file).substr(0, file.size() - 4))};
+}
+
 Header ParseHeader(std::wstring_view s, Dialect dialect) {
     Header h;
     const std::vector<Token> tokens = Lex(s, dialect);

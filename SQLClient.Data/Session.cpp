@@ -7,6 +7,7 @@
 #include "AssistantTools.h"
 #include "Engines.h"
 #include "ObjectDetails.h"
+#include "SchemaCompare.h"
 #include "Text.h"
 
 namespace sqc {
@@ -21,6 +22,33 @@ double Seconds(Clock::time_point since) { return std::chrono::duration<double>(C
 // enough that a fast one is not thousands of window messages.
 constexpr size_t kBatchRows = 500;
 constexpr double kBatchSeconds = 0.1;
+
+// One table as the designer models it, from the catalog: what schema compare compares (issue
+// #95) and what a table's file in the git folder is written from (issue #111).
+design::Table ReadDesign(Connection& c, const std::string& schema, const ObjectInfo& o, Dialect d) {
+    auto rows = [&](const std::string& sql) {
+        std::vector<Row> out;
+        ExecResult r = c.Execute(sql);
+        Row row;
+        if (r.cursor)
+            while (r.cursor->Fetch(row)) out.push_back(row);
+        return out;
+    };
+    design::Table t = design::FromCatalog(o, c.TableColumns(schema, o.name), c.TableIndexes(schema, o.name), d);
+    design::ReadForeignKeys(t, rows(design::ForeignKeysQuery(schema, o.name, d)), d);
+    if (const std::string q = design::TableCommentQuery(schema, o.name, d); !q.empty())
+        design::ReadTableComment(t, rows(q));  // issue #127
+    if (d == Dialect::Sqlite) {
+        design::ReadSqliteExtras(t, rows(design::SqliteExtrasQuery(schema, o.name)));
+    } else {
+        // A server too old for CHECK_CONSTRAINTS has none to compare.
+        try {
+            design::ReadChecks(t, rows(design::ChecksQuery(schema, o.name, d)), d);
+        } catch (const DbError&) {
+        }
+    }
+    return t;
+}
 
 }  // namespace
 
@@ -609,32 +637,9 @@ void Session::LoadDesigns(uint64_t request, const std::string& schema) {
         e.run = request;
         e.schema = schema;
         const Dialect d = SqlDialect();
-        auto rows = [&](const std::string& sql) {
-            std::vector<Row> out;
-            ExecResult r = c.Execute(sql);
-            Row row;
-            if (r.cursor)
-                while (r.cursor->Fetch(row)) out.push_back(row);
-            return out;
-        };
         try {
-            for (const auto& o : c.Objects(schema)) {
-                if (o.type != ObjectType::Table) continue;
-                design::Table t = design::FromCatalog(o, c.TableColumns(schema, o.name), c.TableIndexes(schema, o.name), d);
-                design::ReadForeignKeys(t, rows(design::ForeignKeysQuery(schema, o.name, d)), d);
-                if (const std::string q = design::TableCommentQuery(schema, o.name, d); !q.empty())
-                    design::ReadTableComment(t, rows(q));  // issue #127
-                if (d == Dialect::Sqlite) {
-                    design::ReadSqliteExtras(t, rows(design::SqliteExtrasQuery(schema, o.name)));
-                } else {
-                    // A server too old for CHECK_CONSTRAINTS has none to compare.
-                    try {
-                        design::ReadChecks(t, rows(design::ChecksQuery(schema, o.name, d)), d);
-                    } catch (const DbError&) {
-                    }
-                }
-                e.designs.push_back(std::move(t));
-            }
+            for (const auto& o : c.Objects(schema))
+                if (o.type == ObjectType::Table) e.designs.push_back(ReadDesign(c, schema, o, d));
         } catch (const DbError& ex) {
             e.error = true;
             e.message = ex.what();
@@ -847,10 +852,10 @@ void Session::LoadSource(uint64_t request, const ObjectInfo& object, bool body) 
 }
 
 void Session::ExportCode(uint64_t request, std::vector<std::string> schemas, std::wstring folder, code::Extensions extensions,
-                         std::shared_ptr<std::atomic<bool>> cancel, std::wstring lookIn) {
+                         std::shared_ptr<std::atomic<bool>> cancel, std::wstring lookIn, bool tables) {
     if (lookIn.empty()) lookIn = folder;
     metadata_.Post([this, request, schemas = std::move(schemas), folder = std::move(folder), extensions,
-                    cancel = std::move(cancel), lookIn = std::move(lookIn)] {
+                    cancel = std::move(cancel), lookIn = std::move(lookIn), tables] {
         SessionEvent done;
         done.type = SessionEvent::Type::ExportFinished;
         done.run = request;
@@ -861,11 +866,18 @@ void Session::ExportCode(uint64_t request, std::vector<std::string> schemas, std
                 ObjectInfo object;
                 bool body;
                 code::Kind kind;
+                bool table = false;  // its file is the CREATE TABLE (issue #111), not code
             };
             std::vector<Item> items;
             for (const auto& schema : schemas) {
                 if (cancel->load()) break;
                 for (const auto& o : meta_->Objects(schema)) {
+                    if (tables && o.type == ObjectType::Table) {
+                        ObjectInfo object = o;
+                        if (object.schema.empty()) object.schema = schema;
+                        items.push_back({std::move(object), false, code::Kind::View, true});
+                        continue;
+                    }
                     if (!code::IsCode(o.type)) continue;
                     for (bool body : {false, true}) {
                         if (body && !code::HasBody(o.type)) continue;
@@ -895,22 +907,28 @@ void Session::ExportCode(uint64_t request, std::vector<std::string> schemas, std
                 }
                 std::string source;
                 try {
-                    source = meta_->Source(it.object, it.body);
+                    source = it.table ? compare::TableFile(ReadDesign(*meta_, it.object.schema, it.object, SqlDialect()), SqlDialect())
+                                      : meta_->Source(it.object, it.body);
                 } catch (const DbError& ex) {
                     done.names.push_back(label + ": " + ex.what());
                     continue;
                 }
                 if (source.empty()) continue;  // a package with no body, say
-                // The file this object already has, under any of its extensions; else a new
-                // one with the first.
-                const auto candidates =
-                    code::CandidatePaths(Widen(it.object.schema), it.kind, Widen(it.object.name), extensions[it.kind]);
-                std::filesystem::path path = std::filesystem::path(folder) / candidates.front();
-                for (const auto& c : candidates)
-                    if (std::filesystem::exists(std::filesystem::path(lookIn) / c)) {
-                        path = std::filesystem::path(folder) / c;
-                        break;
-                    }
+                std::filesystem::path path;
+                if (it.table) {
+                    path = std::filesystem::path(folder) / code::TablePath(Widen(it.object.schema), Widen(it.object.name));
+                } else {
+                    // The file this object already has, under any of its extensions; else a new
+                    // one with the first.
+                    const auto candidates =
+                        code::CandidatePaths(Widen(it.object.schema), it.kind, Widen(it.object.name), extensions[it.kind]);
+                    path = std::filesystem::path(folder) / candidates.front();
+                    for (const auto& c : candidates)
+                        if (std::filesystem::exists(std::filesystem::path(lookIn) / c)) {
+                            path = std::filesystem::path(folder) / c;
+                            break;
+                        }
+                }
                 std::error_code ec;
                 std::filesystem::create_directories(path.parent_path(), ec);
                 // UTF-8 without a BOM and CRLF line ends: what the editor's Save writes.

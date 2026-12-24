@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 
+#include "Code.h"
 #include "Sql.h"
 #include "Text.h"
 
@@ -16,6 +17,18 @@ std::string Upper(std::string s) {
 }
 
 bool Same(const std::string& a, const std::string& b) { return Upper(a) == Upper(b); }
+
+std::vector<std::string> Lines(const std::string& s) {  // without the line ends
+    std::vector<std::string> out;
+    size_t start = 0;
+    while (start < s.size()) {
+        size_t end = s.find('\n', start);
+        if (end == std::string::npos) end = s.size();
+        out.push_back(s.substr(start, end - start));
+        start = end + 1;
+    }
+    return out;
+}
 
 // For matching conditions and lists: no case, no spacing, no identifier quotes.
 std::string Squeeze(const std::string& s) {
@@ -72,6 +85,69 @@ std::string Describe(const design::Column& c) {
 }
 
 }  // namespace
+
+// Unqualified, and so are its references to tables of its own schema: DEV.CUSTOMERS in DEV's
+// file would differ from LIVE.CUSTOMERS in LIVE's for no reason anybody cares about.
+std::string TableFile(design::Table table, Dialect d) {
+    for (auto& f : table.foreignKeys) {
+        const size_t dot = f.refTable.find('.');
+        if (dot != std::string::npos && Same(f.refTable.substr(0, dot), table.schema)) f.refTable = f.refTable.substr(dot + 1);
+    }
+    return Ddl(std::move(table), "", d);
+}
+
+std::vector<Entry> CompareWithFiles(const std::vector<design::Table>& tables, const std::map<std::string, std::string>& files, Dialect d) {
+    std::vector<Entry> out;
+    std::vector<bool> matched(files.size());
+    auto fileLines = [](const std::string& text) {
+        std::string s;
+        s.reserve(text.size());
+        size_t i = text.rfind("\xEF\xBB\xBF", 0) == 0 ? 3 : 0;  // a BOM
+        for (; i < text.size(); ++i)
+            if (text[i] != '\r') s += text[i];
+        return s;
+    };
+    for (const auto& t : tables) {
+        Entry e;
+        e.name = t.name;
+        e.sourceDdl = TableFile(t, d);
+        size_t k = 0;
+        auto it = files.begin();
+        for (; it != files.end(); ++it, ++k)
+            if (Same(it->first, t.name)) break;
+        if (it == files.end()) {
+            e.status = Status::OnlySource;
+            e.differences.push_back("Not in the git folder: export the schema to add its file.");
+        } else {
+            matched[k] = true;
+            e.targetDdl = fileLines(it->second);
+            if (code::SameFileText(e.sourceDdl, e.targetDdl)) {
+                e.status = Status::Same;
+            } else {
+                e.status = Status::Differs;
+                const auto a = Lines(e.sourceDdl), b = Lines(e.targetDdl);
+                size_t changed = 0;
+                for (const auto& [x, y] : DiffLines(a, b))
+                    if (x < 0 || y < 0) ++changed;
+                e.differences.push_back("Differs from its file in the git folder: " + std::to_string(changed) +
+                                        (changed == 1 ? " line" : " lines") + " not in both.");
+            }
+        }
+        out.push_back(std::move(e));
+    }
+    size_t k = 0;
+    for (auto it = files.begin(); it != files.end(); ++it, ++k) {
+        if (matched[k]) continue;
+        Entry e;
+        e.name = it->first;
+        e.status = Status::OnlyTarget;
+        e.targetDdl = fileLines(it->second);
+        e.differences.push_back("In the git folder, but the schema has no such table.");
+        out.push_back(std::move(e));
+    }
+    std::sort(out.begin(), out.end(), [](const Entry& a, const Entry& b) { return Upper(a.name) < Upper(b.name); });
+    return out;
+}
 
 std::string NormaliseType(const std::string& type, Dialect d) {
     std::string t;

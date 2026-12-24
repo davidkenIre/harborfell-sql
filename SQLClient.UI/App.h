@@ -489,6 +489,11 @@ struct CompareDialog {
     int loading = 0;  // answers still to come
     std::wstring error;
     std::vector<sqc::design::Table> source, target;
+    // The target is the git folder's table files for targetSchema (issue #111), not a
+    // connection: targetWs is then the source's, and the files are read when Compare is pressed.
+    bool targetGit = false;
+    std::wstring gitFolder;  // the source workspace's instance root when opened; empty = none
+    std::map<std::string, std::string> files;  // table name -> its file's bytes
     sqc::Dialect dialect = sqc::Dialect::MySql;
     std::vector<sqc::compare::Entry> entries;
     int selected = 0;

@@ -16,6 +16,7 @@
 //
 // The script is never run here: it goes to an editor tab, to read, change and run there.
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -43,6 +44,19 @@ std::vector<Entry> Compare(const std::vector<design::Table>& source, const std::
 design::Table Mapped(const design::Table& source, const design::Table& target, Dialect dialect);
 // The whole script, for an editor tab: a header saying what it is, then each table's part.
 std::string Script(const std::vector<Entry>& entries, const std::string& sourceLabel, const std::string& targetLabel, Dialect dialect);
+// --- Against the git folder (issue #111) ----------------------------------------------------
+//
+// A table's file in the git folder (Code.h's TablePath): the CREATE TABLE the designer writes,
+// unqualified, so a file committed from one schema compares with another of a different name
+// (a developer's copy, a test server). Written with LF; the export turns that into CRLF.
+std::string TableFile(design::Table table, Dialect dialect);
+// The schema's tables (the source) against the files the git folder has for that schema (the
+// target), by table name: each file's text as read, CRLF or not. Only words and the two texts
+// come back - no statements, because nothing is parsed out of a file. Same means the same text
+// as TableFile would write now, line ends, a BOM and trailing blanks aside.
+std::vector<Entry> CompareWithFiles(const std::vector<design::Table>& tables, const std::map<std::string, std::string>& files,
+                                    Dialect dialect);
+
 // A type as a comparison sees it: case, spacing, and MySQL 8's dropped integer display widths
 // (int(11) is int) do not count.
 std::string NormaliseType(const std::string& type, Dialect dialect);

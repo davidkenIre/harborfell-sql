@@ -199,8 +199,12 @@ public:
     // with the git folder: each file has to come out under the name and extension the git
     // folder already uses for it (a hand-made .sql rather than the default .prc), or every
     // such object would look new in one place and missing from the other.
+    //
+    // tables: each table's CREATE TABLE too, as <SCHEMA>\table\<NAME>.sql (issue #111), for
+    // schema compare to set the schema against. Only the Database export page asks: the
+    // assistant's git_compare_database is about code.
     void ExportCode(uint64_t request, std::vector<std::string> schemas, std::wstring folder, code::Extensions extensions,
-                    std::shared_ptr<std::atomic<bool>> cancel, std::wstring lookIn = {});
+                    std::shared_ptr<std::atomic<bool>> cancel, std::wstring lookIn = {}, bool tables = false);
 
     std::vector<SessionEvent> TakeEvents();
 

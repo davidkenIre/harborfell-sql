@@ -2871,3 +2871,35 @@ itself:
   only by email; email alone has no de-duplication or voting and draws spam; a hosted board is
   another account and service to depend on. All of them would also need a GitHub-free route that
   nobody has asked for yet.
+## Tables in the git folder, for comparing only (2026-12-24, issue #111)
+
+Issue #95 asked for schema compare between two connections or between a connection and the git
+folder. The git half had nothing to compare against, because tables were kept out of the folder
+(issue #17). Two ways were weighed:
+
+- **Export table files and diff them as text**, the one chosen. The Database export page writes
+  each table's `CREATE TABLE` to `<SCHEMA>\table\<NAME>.sql`, from the same generator schema
+  compare already uses (`compare::TableFile`). Schema compare gets a "Git folder" target, and
+  `compare::CompareWithFiles` sets what the generator writes now against each file.
+- **Export, diff, and write an ALTER script from the file**, not done. Making a script from a
+  file means parsing `CREATE TABLE` back into the designer's model, for four dialects, including
+  every way a person might hand-write one. The connection-to-connection compare gets its model
+  from the catalog and needs none of that.
+
+Decisions that came with it:
+
+- **Unqualified files.** The file names neither its schema nor its own schema's tables in foreign
+  keys. That way a file committed from DEV is the same file for LIVE, and comparing a schema with
+  another schema's folder works. A test checks that DEV and LIVE write identical text.
+- **Not a code kind.** `ParsePath` still returns nothing for `table\`, so no code tab, sync,
+  deploy or assistant tool ever takes a table file for code. Tables have their own helpers,
+  `TablePath` and `ParseTablePath`, and a fixed `.sql` extension, because there is nothing to
+  choose per kind when nothing is deployed.
+- **Export page only.** `ExportCode` takes `tables`, and only the Database export page passes it.
+  The assistant's `git_compare_database` stays about code.
+- **Working copy, not HEAD.** The compare reads the files on disk, so files just copied in by the
+  export count before they are committed. The export page itself still compares with HEAD, as
+  before (issue #28).
+- **The text is the comparison.** A hand-edited file differs even when it means the same table.
+  Normalising SQL to avoid that would be the parser again. The way to settle it is to export and
+  copy the generated file.

@@ -697,9 +697,20 @@ Terminal: colours, line editing, prompts.
   - The script is what the table designer would write for the same change,
     including SQLite's rebuild. A table only in the target is never dropped:
     its DROP is written commented out.
+  - **Against the git folder** (issue #111). When the connection has a git
+    folder, the target list also has **Git folder · <schema>**: the table files
+    the Database export page writes (see *Database code in git*). It is the
+    target to start with when no other connection of the engine is open. Each
+    table shows as differing from its file, not in git, only in git, or the
+    same, with the two definitions side by side. Pick another schema's folder
+    to compare, say, a test schema with what was committed from development.
+  - The files are compared as text with what the table designer would write
+    for the table now, so a hand-edited file shows as differing. They are read
+    as they are on disk, committed or not. There is no script from a file:
+    **Database export…** opens the export page for the schema instead, to bring
+    the files up to date.
   - Only tables are compared. Code objects (views, routines, packages,
-    triggers) are compared with git under *Database code in git*. Comparing
-    tables with the git folder is issue #111: tables aren't kept in it.
+    triggers) are compared with git under *Database code in git*.
 - **ER diagram.** Right-click a schema for **ER diagram…**, or a table for **ER
   diagram of this table…**, which shows that table and the tables it references
   or is referenced by.
@@ -735,8 +746,8 @@ Terminal: colours, line editing, prompts.
     schema as one script in a new tab, ordered so it can run: types, sequences,
     tables, indexes, foreign keys, views, code, bodies, triggers. Generating it
     takes a while on a big schema; the tab opens when it is done.
-  - **Export code to git...** opens the Database export page with only that
-    schema ticked.
+  - **Export code and tables to git...** opens the Database export page with
+    only that schema ticked.
   - SQLite: **Check the database** (integrity check).
 - Browsing has its own connection, so it keeps working while a long query runs.
 
@@ -1095,8 +1106,15 @@ accounts-prod\              <- the instance's git folder
 ```
 
 MySQL uses `view`, `procedure`, `function`, `trigger` and `event`. SQLite uses
-`view` and `trigger` (its schema folder is `main`). Tables are not kept in git:
-only code objects are.
+`view` and `trigger` (its schema folder is `main`).
+
+Tables are not code: nothing deploys a table from a file, because a table holds
+data and making it match a file means ALTERs or a rebuild. But each table's
+definition can be kept beside the code, as `<SCHEMA>\table\<NAME>.sql`, so
+schema compare can show how a schema differs from what is committed (issue
+#111). The file is the `CREATE TABLE` the table designer writes, without the
+schema name, and the Database export page writes it. Opened in the editor it is
+an ordinary file, never a code tab.
 
 - **Opening code.** Right-click a view, procedure, function, trigger, package,
   type or event in the object tree and choose **Open code** (packages and types
@@ -1137,7 +1155,7 @@ only code objects are.
      an Oracle server also lists its system schemas) and press **Export and
      compare**. Every view, procedure, function, trigger, package and type is
      written to a temporary folder, under the same file names the git folder
-     uses.
+     uses, and so is each table's definition, in `table` (issue #111).
   2. The page lists how the export differs from the files committed on the
      git folder's current branch: **Changed**, **Only in the database** (new
      objects) and **Only in git** (dropped from the database, or never created

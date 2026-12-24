@@ -191,7 +191,8 @@ void App::StartDatabaseExport() {
     FileLog::Write(L"Database export from %s into %s: %zu schema(s)", current.name.c_str(), x.tempFolder.c_str(), x.schemas.size());
     // The git folder is where each object's existing file is looked for, so the temporary copy
     // has the same name and extension and the two line up.
-    session_->ExportCode(x.request, x.schemas, x.tempFolder, CodeExtensions(), x.cancel, git.folder);
+    // Tables too (issue #111): their files are what schema compare sets a schema against.
+    session_->ExportCode(x.request, x.schemas, x.tempFolder, CodeExtensions(), x.cancel, git.folder, true);
     Invalidate();
 }
 
@@ -247,13 +248,15 @@ void App::CompareDatabaseExport(size_t written, std::vector<std::string> failed)
 
     RunGit(L"Comparing the export with " + branch + L"\u2026", [=, this]() -> std::function<void()> {
         const code::FileTexts exported = ReadFolder(temp);
-        // Only the branch's files for the schemas exported, and only code in the layout: a
-        // README or a table script in the folder is none of the export's business.
+        // Only the branch's files for the schemas exported, and only code and table files in
+        // the layout (issue #111): a README or a hand-written script is none of the export's business.
         auto want = [&](const std::wstring& rel) {
-            const auto p = code::ParsePath(rel, engine, extensions);
-            if (!p) return false;
+            std::wstring schema;
+            if (const auto p = code::ParsePath(rel, engine, extensions)) schema = p->schema;
+            else if (const auto t = code::ParseTablePath(rel)) schema = t->schema;
+            else return false;
             for (const auto& s : wanted)
-                if (_wcsicmp(s.c_str(), p->schema.c_str()) == 0) return true;
+                if (_wcsicmp(s.c_str(), schema.c_str()) == 0) return true;
             return false;
         };
         std::wstring error;
@@ -277,6 +280,17 @@ void App::CompareDatabaseExport(size_t written, std::vector<std::string> failed)
                 // evidence that it was dropped, so no offer to delete its file.
                 if (d.state == DiffState::NotInDatabase) {
                     const std::string label = Narrow(p->schema) + "." + Narrow(p->name) + (code::IsBody(p->kind) ? " (body)" : "");
+                    const bool unreadable = std::any_of(failed.begin(), failed.end(), [&](const std::string& f) {
+                        return f.size() > label.size() && _strnicmp(f.c_str(), label.c_str(), label.size()) == 0 && f[label.size()] == ':';
+                    });
+                    if (unreadable) continue;
+                }
+            } else if (const auto t = code::ParseTablePath(path)) {
+                e.schema = t->schema;
+                e.type = L"Table";
+                e.name = t->name;
+                if (d.state == DiffState::NotInDatabase) {
+                    const std::string label = Narrow(t->schema) + "." + Narrow(t->name);
                     const bool unreadable = std::any_of(failed.begin(), failed.end(), [&](const std::string& f) {
                         return f.size() > label.size() && _strnicmp(f.c_str(), label.c_str(), label.size()) == 0 && f[label.size()] == ':';
                     });
@@ -450,7 +464,7 @@ void PaintExportPage(App& app, const Rect& c) {
     const bool haveTemp = !x.tempFolder.empty() && fs::exists(x.tempFolder, ec);
     const Command commands[] = {
         {MakeId("export.run"), L"Export and compare", L'\uEDE1', canExport, x.compared ? ButtonStyle::Standard : ButtonStyle::Accent,
-         L"Export the ticked schemas' code to a temporary folder and compare it with this branch"},
+         L"Export the ticked schemas' code and table definitions to a temporary folder and compare them with this branch"},
         {MakeId("export.copy"), copyLabel, L'\uE8C8', !busy && ticked > 0 && g.Ready(),
          x.compared ? ButtonStyle::Accent : ButtonStyle::Standard, L"Copy the ticked differences into the git folder"},
         {MakeId("export.folder"), L"Open export folder", L'\uE838', haveTemp, ButtonStyle::Subtle, L"The temporary folder the last export went to"},
@@ -578,8 +592,8 @@ void PaintExportPage(App& app, const Rect& c) {
     if (!x.compared) {
         if (!busy)
             EmptyState(app, rest, L'\uEDE1', L"Export and compare",
-                       L"Exports every view, procedure, function, trigger, package and type in the ticked schemas to a temporary "
-                       L"folder, and lists how it differs from " + g.BranchLabel() +
+                       L"Exports every view, procedure, function, trigger, package and type in the ticked schemas, and each "
+                       L"table's definition, to a temporary folder, and lists how it differs from " + g.BranchLabel() +
                            L". Nothing in the git folder changes until you copy the differences you choose.");
         return;
     }

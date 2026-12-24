@@ -192,7 +192,7 @@ void App::AddSchemaActions(std::vector<MenuItem>& items, const std::string& sche
     if (current.engine == sqc::EngineKind::Oracle)
         own.push_back({L"Generate DDL script", {}, false, true, [this, schema] { GenerateSchemaDdl(schema); }});
     if (current.engine != sqc::EngineKind::Sqlite)
-        own.push_back({L"Export code to git\u2026", {}, false, true, [this, schema] {
+        own.push_back({L"Export code and tables to git\u2026", {}, false, true, [this, schema] {
                            // The Database export page (issue #28), with only this schema ticked.
                            dbExport.schemas = {schema};
                            dbExport.schemasChosen = true;
