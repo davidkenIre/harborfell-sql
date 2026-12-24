@@ -341,7 +341,13 @@ OracleConnection::OracleConnection(const ConnectionProfile& profile) {
         target = std::wstring(TrimView(profile.host)) + L":" + std::to_wstring(profile.port);
         if (!TrimView(profile.service).empty()) target += L"/" + std::wstring(TrimView(profile.service));
     }
-    const std::string u = Narrow(user), p = Narrow(profile.password), t = Narrow(target);
+    // Issue #140: "/" is SQL*Plus's external login - "/@alias" with a wallet (Secure External
+    // Password Store), or an OS-authenticated (OPS$) user - so the client finds the credentials
+    // and none are typed or stored here. "/ as sysdba" is the same with the admin privilege.
+    const bool external = user == L"/";
+    if (external) create.externalAuth = 1;
+    const std::string u = external ? std::string() : Narrow(user), p = external ? std::string() : Narrow(profile.password),
+                      t = Narrow(target);
     if (dpiConn_create(context, u.data(), static_cast<uint32_t>(u.size()), p.data(), static_cast<uint32_t>(p.size()),
                        t.data(), static_cast<uint32_t>(t.size()), &common, &create, &conn_) != DPI_SUCCESS)
         Throw();

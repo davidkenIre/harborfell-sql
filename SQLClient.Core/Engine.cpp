@@ -1,5 +1,7 @@
 #include "Engine.h"
 
+#include "Text.h"
+
 namespace sqc {
 
 const wchar_t* EngineName(EngineKind kind) {
@@ -173,6 +175,16 @@ std::wstring ConnectionProfile::Describe() const {
     if (port != DefaultPort(engine)) s += L":" + std::to_wstring(port);
     if (engine == EngineKind::Oracle && !service.empty()) s += L"/" + service;
     return s;
+}
+
+bool ConnectionProfile::ExternalSignIn() const {
+    if (engine == EngineKind::SqlServer) return TrimView(user).empty();
+    if (engine != EngineKind::Oracle) return false;
+    std::wstring u(TrimView(user));
+    constexpr std::wstring_view kSysdba = L" as sysdba";
+    if (u.size() > kSysdba.size() && EqualsNoCase(std::wstring_view(u).substr(u.size() - kSysdba.size()), kSysdba))
+        u = std::wstring(TrimView(std::wstring_view(u).substr(0, u.size() - kSysdba.size())));
+    return u == L"/";
 }
 
 std::wstring InstanceProfile::Describe() const {

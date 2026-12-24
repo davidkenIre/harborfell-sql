@@ -2903,3 +2903,37 @@ Decisions that came with it:
 - **The text is the comparison.** A hand-edited file differs even when it means the same table.
   Normalising SQL to avoid that would be the parser again. The way to settle it is to export and
   copy the generated file.
+## Oracle TNS aliases and external logins (2026-12-24, issue #140)
+
+An alias already worked when typed into the service field with no host: the client resolves it.
+What was missing was everything around that. Nobody could see which aliases there were or what
+they pointed at, there was no way to bring a whole tnsnames.ora in, a wallet login still needed a
+password, and an SSH tunnel refused aliases.
+
+- **Parsing is ours; resolving stays the client's.** `tns::Parse` reads the file only to list
+  aliases, show where each one points, and give an SSH tunnel a host. The connect string the
+  client gets is still the alias, so LDAP naming, `NAMES.DEFAULT_DOMAIN` and anything else the
+  client does keep working. An instance imported from the file stores the alias, not the address
+  it resolves to today.
+- **The search order is the client's**: `TNS_ADMIN` in the environment, the registry's
+  `KEY_*\TNS_ADMIN`, `ORACLE_HOME` and each home's `network\admin`, then the folder of the
+  `oci.dll` on PATH. A folder counts only if it holds a tnsnames.ora, because full-client homes
+  often have an empty `network\admin`. `IFILE` is followed relative to the including file, at
+  most 8 deep and never into a file already read.
+- **The client never sees a changed TNS_ADMIN.** Found writing the test: setting `TNS_ADMIN` in
+  the test process, even before the first connect loaded oci.dll, still gave ORA-12154. SQL*Plus
+  with the same file and the variable set in its parent connected. The 12.1 client here takes
+  the environment the process started with. So the alias connect test
+  (`OracleConnectsThroughATnsAlias`) needs the runner to set `TNS_ADMIN` and
+  `SQC_TEST_TNS_ALIAS`, and skips otherwise. Finding the file, which is the app's own code, is
+  tested in-process with a temporary `TNS_ADMIN`, and needs no server.
+- **The external login uses `/` as the user, not a new setting.** This is SQL*Plus's own
+  spelling, the same convention as `sys as sysdba` in that field, and SQL Server's "no user means
+  Windows sign-in". It needs no profile schema change, and `Describe()` already gives `/@alias`.
+  `ConnectionProfile::ExternalSignIn` answers "is there no password to ask for" for both engines,
+  so the MCP host's check covers both. ODPI-C's `externalAuth` does the rest. There is no wallet
+  or OS-authenticated account on the test server, so this path is tested only as far as the
+  terminal command line and the profile rule.
+- **An SSH tunnel with an alias** takes the alias's first address with a host. It can only
+  forward one port, so failover addresses can't be followed. A descriptor typed in the service
+  field is still refused, with a message saying to enter the host.

@@ -996,11 +996,12 @@ void App::PaintTitleBar(float w) {
     ui.Text(version, D2D1::RectF(versionX, 0, versionX + ui.Measure(version, Font::Caption) + 4, kTitleBarHeight), Font::Caption,
             t.textTertiary);
 
-    // "Report an Issue" (issue #35), beside the caption buttons: the repository's new-issue
-    // page in the browser, where a bug or a request is logged against the project board. A
-    // link rather than a button, so it reads as leaving the app.
+    // The feedback link (issue #35), beside the caption buttons: harborfell.com/feedback in the
+    // browser, which leads to the public issue forms (issue #101). A link rather than a button,
+    // so it reads as leaving the app. Issue #141: it says what it is for, rather than
+    // "Report an Issue", which read as for problems only.
     const float captionLeft = w - 3 * kCaptionButtonWidth;
-    const wchar_t* report = L"Report an Issue";
+    const wchar_t* report = L"Report a bug or ask for a feature";
     const float reportW = ui.Measure(report, Font::Caption) + 34;
     reportRect_ = MakeRect(captionLeft - 8 - reportW, 8, reportW, 32);
     bool reportHover = false, reportPressed = false;
@@ -1012,7 +1013,7 @@ void App::PaintTitleBar(float w) {
             t.accentText);
     if (reportHover) {
         ui.Line(reportRect_.left + 28, reportRect_.bottom - 8.5f, reportRect_.right - 6, reportRect_.bottom - 8.5f, t.accentText);
-        ui.Tooltip(L"Report a bug or ask for a feature on GitHub");
+        ui.Tooltip(L"Opens harborfell.com/feedback in your browser");
     }
 
     // Connection pill, right of centre: environment colour, name, user@host. Click = connect.

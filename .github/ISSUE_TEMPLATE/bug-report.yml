@@ -1,5 +1,5 @@
 # Bug report form for the public repository, davidkenIre/harborfell-sql (issue #101). The app's
-# Report an Issue button opens harborfell.com/feedback, which links here.
+# "Report a bug or ask for a feature" link opens harborfell.com/feedback, which links here.
 name: Bug report
 description: Something in Harborfell SQL doesn't work as it should.
 labels: ["bug"]

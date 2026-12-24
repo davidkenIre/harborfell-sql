@@ -6,6 +6,12 @@
 // A list on the left, the selected instance's form on the right. The engine can only be
 // chosen for a new instance - its connections were set up for that engine - and an instance
 // still used by a connection cannot be deleted.
+//
+// Oracle (issue #140): the service field takes a tnsnames.ora alias when the host is empty.
+// TNS alias... lists the aliases the client's tnsnames.ora has, and the line under the field
+// says what the alias resolves to; Import from tnsnames.ora adds an instance for each alias not
+// already here. The file is read when the picker opens or an Oracle instance is opened, not each
+// frame, and only ever read: the app never writes it.
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +21,7 @@
 #include "Instances.h"
 #include "ShellOps.h"
 #include "Text.h"
+#include "TnsNames.h"
 
 namespace {
 
@@ -40,8 +47,65 @@ struct InstanceForm {
     // Issue #116: opened by a connection's "New instance...": saving or cancelling goes back to
     // that connection, with the new instance picked.
     bool forConnection = false;
+    // Issue #140: tnsnames.ora as last read, for the alias line under the service field.
+    bool tnsRead = false;
+    sqc::TnsNames tns;
 };
 InstanceForm g;
+
+void ReadTns() {
+    g.tns = sqc::LoadTnsNames();
+    g.tnsRead = true;
+}
+
+// An instance for each alias the client's tnsnames.ora has and no instance here already
+// connects to (issue #140). Named after the alias, which is what people call the database.
+void ImportTns(App& app) {
+    ReadTns();
+    if (g.tns.file.empty()) {
+        std::wstring where;
+        for (const auto& l : g.tns.looked) where += L"\n  " + l;
+        app.ShowMessage(L"No tnsnames.ora found",
+                        L"The Oracle client's tnsnames.ora wasn't in any of the places the client looks" +
+                            (where.empty() ? std::wstring(L": no TNS_ADMIN, Oracle home or Oracle Client was found.") : L":" + where) +
+                            L"\n\nSet TNS_ADMIN to the folder that has it, then restart Harborfell SQL.");
+        return;
+    }
+    std::vector<sqc::InstanceProfile> adding;
+    std::wstring names;
+    for (const auto& e : g.tns.entries) {
+        bool have = false;
+        for (const auto& i : app.instances)
+            if (i.engine == sqc::EngineKind::Oracle && sqc::TrimView(i.host).empty() && sqc::EqualsNoCase(sqc::TrimView(i.service), e.alias))
+                have = true;
+        for (const auto& i : adding)
+            if (sqc::EqualsNoCase(i.service, e.alias)) have = true;
+        if (have) continue;
+        sqc::InstanceProfile p;
+        p.engine = sqc::EngineKind::Oracle;
+        p.port = sqc::DefaultPort(p.engine);
+        p.service = e.alias;
+        // The store makes a name up when this one is taken by an instance of another kind.
+        p.name = sqc::InstanceNameTaken(e.alias, app.instances, L"") ? L"" : e.alias;
+        adding.push_back(std::move(p));
+        if (adding.size() <= 12) names += L"\n  " + e.alias + L"  \u00B7  " + sqc::tns::Summary(e);
+    }
+    if (adding.size() > 12) names += L"\n  \u2026 and " + std::to_wstring(adding.size() - 12) + L" more";
+    if (adding.empty()) {
+        app.ShowMessage(L"Nothing to import", L"Every alias in " + g.tns.file + L" already has an instance.");
+        return;
+    }
+    const size_t n = adding.size();
+    app.Confirm(L"Import from tnsnames.ora?",
+                L"Adds " + std::to_wstring(n) + (n == 1 ? L" instance" : L" instances") + L" from " + g.tns.file + L":" + names +
+                    L"\n\nEach connects through its alias, so the client keeps resolving it: a change to tnsnames.ora applies "
+                    L"without editing the instance. Aliases that already have an instance are left out.",
+                L"Import", false, [&app, adding] {
+                    for (auto p : adding) app.profileStore.SaveInstance(p);
+                    app.ReloadProfiles();
+                    FileLog::Write(L"Imported %zu instance(s) from tnsnames.ora", adding.size());
+                });
+}
 
 void Edit(const sqc::InstanceProfile& p) {
     g.editing = true;
@@ -55,6 +119,7 @@ void Edit(const sqc::InstanceProfile& p) {
     g.sshPort = std::to_wstring(p.ssh.port);
     g.sshHost = g.sshPortState = g.sshUser = g.sshKey = g.sshSecret = {};
     g.formScroll = 0;
+    g.tnsRead = false;  // read again for this instance, so an edited file shows
 }
 
 void EditNew(App& app) {
@@ -109,7 +174,10 @@ void Save(App& app) {
         if (p.ssh.port < 1 || p.ssh.port > 65535) return void(g.error = L"The SSH port must be a number from 1 to 65535.");
         if (p.ssh.user.empty()) return void(g.error = L"Enter the SSH user name.");
         if (p.ssh.auth == sqc::SshAuth::Key && p.ssh.keyFile.empty()) return void(g.error = L"Choose the SSH key file.");
-        if (p.host.empty()) return void(g.error = L"Through SSH, enter the database's host as the SSH server sees it (127.0.0.1 if it runs there).");
+        // A TNS alias can go through: its host and port are looked up at connect (issue #140).
+        const bool alias = p.engine == sqc::EngineKind::Oracle && !p.service.empty() && p.service.find(L'(') == std::wstring::npos;
+        if (p.host.empty() && !alias)
+            return void(g.error = L"Through SSH, enter the database's host as the SSH server sees it (127.0.0.1 if it runs there).");
         if (p.ssh.auth == sqc::SshAuth::Agent) p.ssh.secret.clear();
         if (p.ssh.auth != sqc::SshAuth::Key) p.ssh.keyFile.clear();
     } else {
@@ -303,7 +371,43 @@ void PaintForm(App& app, const Rect& r) {
             ui.TextBox(kService, MakeRect(x, y, half, 32), f.service, g.service, L"e.g. ORCLPDB1");
             if (ui.Hovered(MakeId("inst.service.tip"), MakeRect(x, y, half, 32)))
                 ui.Tooltip(L"The database's service name. With no host, a tnsnames.ora alias or a full connect descriptor.");
-            y += 44;
+            // Issue #140: the aliases tnsnames.ora has. Picking one empties the host, which is
+            // what makes the service field an alias.
+            if (!g.tnsRead) ReadTns();
+            const float aw = ui.ButtonWidth(L"TNS alias", L'\uE70D');
+            const Rect ar = MakeRect(x + half + 12, y, aw, 32);
+            if (ui.Button(MakeId("inst.tns"), ar, L"TNS alias", L'\uE70D')) {
+                ReadTns();
+                std::vector<MenuItem> items;
+                for (const auto& e : g.tns.entries) {
+                    const std::wstring alias = e.alias;
+                    items.push_back({alias + L"   " + sqc::tns::Summary(e), {}, sqc::EqualsNoCase(alias, f.service) && sqc::IsBlank(f.host),
+                                     true, [alias] {
+                                         g.form.host.clear();
+                                         g.form.service = alias;
+                                         g.port = std::to_wstring(sqc::DefaultPort(sqc::EngineKind::Oracle));
+                                     }});
+                }
+                if (items.empty())
+                    items.push_back({g.tns.file.empty() ? L"No tnsnames.ora found: set TNS_ADMIN to its folder"
+                                                        : L"No aliases in " + g.tns.file,
+                                     {}, false, false, [] {}});
+                app.ShowMenu(std::move(items), &ar);
+            }
+            if (ui.Hovered(MakeId("inst.tns.tip"), ar))
+                ui.Tooltip(g.tns.file.empty() ? std::wstring(L"No tnsnames.ora found where the Oracle client looks")
+                                              : L"The aliases in " + g.tns.file);
+            y += 38;
+            // What the alias resolves to, so a typo or a stale file shows before connecting.
+            if (sqc::IsBlank(f.host) && !sqc::IsBlank(f.service) && f.service.find(L'(') == std::wstring::npos) {
+                const sqc::tns::Entry* e = sqc::tns::Find(g.tns.entries, f.service);
+                const std::wstring line = e                   ? L"TNS alias  \u00B7  " + sqc::tns::Summary(*e)
+                                          : g.tns.file.empty() ? std::wstring(L"No tnsnames.ora found: the Oracle client resolves the alias, if it can")
+                                                               : L"Not in " + g.tns.file + L": the client may still resolve it (LDAP, another file)";
+                ui.Text(line, D2D1::RectF(x, y, x + w, y + 20), Font::Caption, e ? t.textSecondary : t.warning);
+                y += 24;
+            }
+            y += 6;
         }
     }
     flow.End(y);
@@ -426,7 +530,8 @@ void StartNewInstance(App& app) {
 void PaintInstancesPage(App& app, const Rect& c) {
     Ui& ui = app.ui;
     const Theme& t = app.theme;
-    const Command commands[] = {{MakeId("inst.new"), L"New instance", L'\uE710', true, ButtonStyle::Accent}};
+    const Command commands[] = {{MakeId("inst.new"), L"New instance", L'\uE710', true, ButtonStyle::Accent},
+                                {MakeId("inst.import"), L"Import from tnsnames.ora", L'\uE8B5', true, ButtonStyle::Standard}};
     int clicked = -1;
     const size_t n = app.instances.size();
     const std::wstring caption = std::to_wstring(n) + (n == 1 ? L" instance" : L" instances") +
@@ -437,6 +542,7 @@ void PaintInstancesPage(App& app, const Rect& c) {
         EditNew(app);
         g.forConnection = false;
     }
+    if (clicked == 1) app.Defer([&app] { ImportTns(app); });
 
     // A selected instance that has gone (deleted, or a profile reload) closes the form.
     if (g.editing && !g.selectedId.empty() && app.FindInstance(g.selectedId) < 0) {

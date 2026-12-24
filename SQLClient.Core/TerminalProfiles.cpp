@@ -139,7 +139,9 @@ ClientLaunch ConnectedClient(const ConnectionProfile& c) {
             // again, and the app, which typed the password once, would leave it there unexplained.
             l.arguments = L"-L " + QuoteArgument(target);
             if (!role.empty()) l.arguments += L" AS " + role;
-            l.typePassword = true;
+            // "/" is the external login (issue #140): "/@alias" finds its credentials in the
+            // wallet or the OS, and SQL*Plus asks for no password.
+            l.typePassword = user != L"/";
             break;
         }
         case EngineKind::MySql:

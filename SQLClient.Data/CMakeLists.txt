@@ -105,7 +105,8 @@ add_library(SQLClient.Data STATIC
     ProfileStore.cpp ProfileStore.h
     Session.cpp Session.h
     SqliteConnection.cpp SqliteConnection.h
-    SqlServerConnection.cpp SqlServerConnection.h)
+    SqlServerConnection.cpp SqlServerConnection.h
+    TnsNames.cpp TnsNames.h)
 target_include_directories(SQLClient.Data PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
     PRIVATE ${mariadbcc_SOURCE_DIR}/include ${mariadbcc_BINARY_DIR}/include)
 target_link_libraries(SQLClient.Data PUBLIC SQLClient.Core PRIVATE mariadbclient sqlite3 odpic crypt32 advapi32 ole32 shell32 winhttp iphlpapi ws2_32 odbc32)

@@ -477,7 +477,7 @@ float ConnectionEditor::PaintFields(float x, float y, float w) {
         card();
         y = FormGroup(app_, L"Sign-in", L"who to log in as", x, y, w);
         Label(ui, t,
-              oracle  ? L"User name  \u00B7  \u201Csys as sysdba\u201D for an admin login"
+              oracle  ? L"User name  \u00B7  \u201Csys as sysdba\u201D for an admin login, \u201C/\u201D for a wallet or OS login"
               : mssql ? L"User name  \u00B7  empty for Windows sign-in"
                       : L"User name",
               x, y, half);

@@ -25,6 +25,7 @@
 #include "Text.h"
 #include "TestFramework.h"
 #include "TextBuffer.h"
+#include "Tns.h"
 #include "ValueView.h"
 
 using namespace sqc;
@@ -2067,4 +2068,58 @@ TEST(TableDesignWritesSqlServerDdl) {
     Table changed = computed;
     changed.columns[0].name = "b";
     CHECK(Alter(computed, changed, Dialect::SqlServer).error.find("computed") != std::string::npos);
+}
+// Issue #140: tnsnames.ora, as the Oracle client reads it.
+TEST(TnsNamesParse) {
+    using namespace sqc::tns;
+    const std::wstring text =
+        L"# the team's servers\r\n"
+        L"ORCL, Orcl.World =\r\n"
+        L"  (DESCRIPTION =\r\n"
+        L"    (ADDRESS_LIST =\r\n"
+        L"      (ADDRESS = (PROTOCOL = TCP)(HOST = dbserver)(PORT = 1522))  # primary\r\n"
+        L"      (ADDRESS = (PROTOCOL = TCP)(HOST = standby)(PORT = 1523)))\r\n"
+        L"    (CONNECT_DATA = (SERVICE_NAME = orclpdb1)))\r\n"
+        L"\r\n"
+        L"old=(description=(address=(protocol=tcp)(host=legacy))(connect_data=(sid=OLD)))\n"
+        L"BROKEN = (DESCRIPTION = (ADDRESS = (HOST = x)\n"
+        L"IFILE = \"C:\\shared\\tns # names.ora\"\n"
+        L"after.world = (DESCRIPTION = (ADDRESS = (PROTOCOL = BEQ)(PROGRAM = oracle)))\n";
+    const File f = Parse(text);
+    CHECK_EQ(f.entries.size(), 4u);
+    const Entry& a = f.entries[0];
+    CHECK(a.alias == L"ORCL" && f.entries[1].alias == L"Orcl.World");
+    CHECK(a.host == L"dbserver" && a.port == 1522 && a.service == L"orclpdb1" && a.addresses == 2);
+    CHECK(a.descriptor.find(L"#") == std::wstring::npos && a.descriptor.find(L'\n') == std::wstring::npos);
+    CHECK(a.descriptor.rfind(L"(DESCRIPTION=(ADDRESS_LIST=", 0) == 0);
+    CHECK(Summary(a) == L"dbserver:1522/orclpdb1  \u00B7  2 addresses");
+    const Entry& old = f.entries[2];
+    CHECK(old.host == L"legacy" && old.port == 1521 && old.sid == L"OLD" && Summary(old) == L"legacy:1521 (SID OLD)");
+    // A broken entry is reported and skipped, and the file goes on after it.
+    CHECK(f.problems.size() == 1 && f.problems[0].find(L"line 10") == 0);
+    CHECK(f.includes.size() == 1 && f.includes[0] == L"C:\\shared\\tns # names.ora");
+    const Entry& bequeath = f.entries[3];
+    CHECK(bequeath.alias == L"after.world" && bequeath.host.empty() && Summary(bequeath) == bequeath.descriptor);
+    // Names match without case, and a bare name finds its one .domain entry.
+    CHECK(Find(f.entries, L"orcl") == &f.entries[0]);
+    CHECK(Find(f.entries, L"AFTER") == &f.entries[3]);
+    CHECK(Find(f.entries, L"nowhere") == nullptr);
+    CHECK(Find(f.entries, L"orcl.world") == &f.entries[1]);
+}
+// Issue #140: who signs in without a password of the app's.
+TEST(ExternalSignIn) {
+    sqc::ConnectionProfile p;
+    p.engine = sqc::EngineKind::Oracle;
+    p.user = L"scott";
+    CHECK(!p.ExternalSignIn());
+    p.user = L" / ";
+    CHECK(p.ExternalSignIn());
+    p.user = L"/ AS SYSDBA";
+    CHECK(p.ExternalSignIn());
+    p.user = L"";
+    CHECK(!p.ExternalSignIn());  // Oracle needs a user; empty is not the external login
+    p.engine = sqc::EngineKind::SqlServer;
+    CHECK(p.ExternalSignIn());  // Windows sign-in (issue #115)
+    p.engine = sqc::EngineKind::MySql;
+    CHECK(!p.ExternalSignIn());
 }

@@ -226,6 +226,8 @@ TEST(TerminalConnectedClientCommandLines) {
     c.user = L"scott";
     c.host.clear();  // no host: the service is a TNS alias
     CHECK(ConnectedClient(c).arguments == L"-L \"scott@\\\"orcl\\\"\"");
+    c.user = L"/";  // the external login (issue #140): /@alias, and no password to type
+    CHECK(ConnectedClient(c).arguments == L"-L \"/@\\\"orcl\\\"\"" && !ConnectedClient(c).typePassword);
     c.user.clear();
     CHECK(ConnectedClient(c).arguments == L"/nolog" && !ConnectedClient(c).typePassword);
 

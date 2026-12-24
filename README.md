@@ -24,7 +24,7 @@ licences, listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Download
 **Bugs, ideas and questions.** Report a bug or ask for a feature through the forms on the
 public repository's [issues](https://github.com/davidkenIre/harborfell-sql/issues/new/choose),
 and ask questions in its [Discussions](https://github.com/davidkenIre/harborfell-sql/discussions).
-The app's **Report an Issue** button leads there too. Those issues have their own numbers, apart
+The app's **Report a bug or ask for a feature** link leads there too. Those issues have their own numbers, apart
 from the ones in code comments. Security problems are reported privately: see
 [SECURITY.md](SECURITY.md).
 
@@ -65,6 +65,26 @@ the Connections panel's **+** and a page's **Connect** button all open its Conne
   service field as a tnsnames.ora alias or a full connect descriptor. Type
   `sys as sysdba` as the user for an administrative login. Oracle needs a
   64-bit Oracle Client: see Prerequisites.
+  - **TNS aliases** (issue #140). **TNS alias** beside the service field lists
+    the aliases in the Oracle client's tnsnames.ora and fills one in, emptying
+    the host. The line under the field says what the alias resolves to, or that
+    the file doesn't have it. **Import from tnsnames.ora** on the Instances tab
+    adds an instance for each alias that doesn't have one yet. The instance keeps
+    the alias, not the address, so a change to tnsnames.ora applies as it does for
+    SQL*Plus.
+  - The file is found where the client looks for it: `TNS_ADMIN` in the
+    environment, then each Oracle home's `TNS_ADMIN` in the registry, then
+    `network\admin` under `ORACLE_HOME` and each Oracle home, then beside the
+    `oci.dll` on PATH (Instant Client). `IFILE` includes are followed. The app
+    only reads the file. The client takes `TNS_ADMIN` from the environment the
+    app started with, so after changing it, restart the app.
+  - **Wallet and OS logins.** Type `/` as the user (or `/ as sysdba`) for the
+    client's external login: `/@alias` with a wallet (Secure External Password
+    Store), or an OS-authenticated `OPS$` user. Leave the password empty;
+    nothing is stored. The SQL*Plus terminal profile does the same.
+  - **SSH with an alias.** Through an SSH tunnel, an alias goes to its first
+    address's host and port and its service name. A full connect descriptor
+    can't: enter the host instead.
 - SQL Server instances take host and port (1433), or `server\instance` for a
   named instance found through SQL Browser. The connection adds user and
   password (leave the user empty to sign in as your Windows account), the
@@ -1494,7 +1514,8 @@ only after the installer it names. The release script still writes a
   #60). 1.0.1 no longer does (issue #102), so a copy older than 0.1.16 should be
   updated to 1.0.0 first, from the release share, and then to the current version.
 - **The version** shows on the title bar as `vMajor.Minor.Build`.
-- **Report an Issue** on the title bar opens `https://harborfell.com/feedback/`.
+- **Report a bug or ask for a feature** on the title bar (issue #35; renamed from Report
+  an Issue, issue #141) opens `https://harborfell.com/feedback/`.
   It's a page on the product's site, not a tracker, so the site can point wherever
   reports go without changing the app. Since issue #101 that is the public repository's
   issue forms (`.github/ISSUE_TEMPLATE`, published with each release) and its

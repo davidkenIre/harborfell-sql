@@ -10,6 +10,7 @@
 #include "SqliteConnection.h"
 #include "SqlServerConnection.h"
 #include "Text.h"
+#include "TnsNames.h"
 
 namespace sqc {
 
@@ -34,12 +35,27 @@ std::unique_ptr<Connection> OpenConnection(const ConnectionProfile& profile) {
     // connection keeps the tunnel open for as long as it lives. Every engine connection the
     // app makes comes through here, so none can go round it.
     if (profile.ssh.On() && profile.engine != EngineKind::Sqlite) {
-        if (profile.host.empty())
-            throw SshError("An SSH tunnel needs the database's host and port, as the SSH server sees them. A tnsnames.ora alias "
-                           "can't go through one.");
-        int local = 0;
-        auto tunnel = OpenSshTunnel(profile.ssh, profile.host, profile.port, local);
         ConnectionProfile via = profile;
+        // Issue #140: an Oracle alias goes through the tunnel as the host, port and service its
+        // tnsnames.ora entry names (the first address; failover can't follow a single forward).
+        if (via.host.empty() && via.engine == EngineKind::Oracle && !via.service.empty()) {
+            const TnsNames tns = LoadTnsNames();
+            if (const tns::Entry* e = tns::Find(tns.entries, via.service); e && !e->host.empty() && !e->service.empty()) {
+                via.host = e->host;
+                via.port = e->port;
+                via.service = e->service;
+            } else if (via.service.find(L'(') == std::wstring::npos) {
+                throw SshError("An SSH tunnel needs the database's host and port. The TNS alias " + Narrow(via.service) +
+                               (tns.file.empty() ? " can't be looked up: no tnsnames.ora was found."
+                                : e ? " names no host and service in " + Narrow(tns.file) + "."
+                                    : " isn't in " + Narrow(tns.file) + "."));
+            }
+        }
+        if (via.host.empty())
+            throw SshError("An SSH tunnel needs the database's host and port, as the SSH server sees them. A full connect "
+                           "descriptor can't go through one: enter the host, port and service instead.");
+        int local = 0;
+        auto tunnel = OpenSshTunnel(profile.ssh, via.host, via.port, local);
         via.host = L"127.0.0.1";
         via.port = local;
         via.ssh = {};

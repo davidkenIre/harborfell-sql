@@ -101,7 +101,7 @@ These should be kept and featured in the README, not reworked.
 | SSH tunnel to the database host | **No** | G D (T) | Common for MySQL and PostgreSQL servers that aren't exposed. |
 | Read-only connection (refuse DML and DDL at the client) | **Part** | G D | Production asks first. A hard read-only switch is a small change. |
 | Oracle wallet / TLS (TCPS) and Kerberos settings in the app | **No** | T P G D | Works today only through sqlnet.ora. |
-| Connection folders, and import from another tool (tnsnames.ora, DBeaver, Toad) | **Part** | T G D | tnsnames aliases work in the service field. |
+| Connection folders, and import from another tool (tnsnames.ora, DBeaver, Toad) | **Part** | T G D | tnsnames.ora: alias picker, import as instances, wallet / OS logins (issue #140). No DBeaver or Toad import, no folders. |
 
 ## PL/SQL development
 

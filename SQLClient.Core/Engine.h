@@ -99,6 +99,9 @@ struct ConnectionProfile {
     std::wstring instanceId;  // the InstanceProfile this connects to (issue #23)
     SshSettings ssh;          // the instance's, applied by ProfileStore::Load (issue #94)
     std::wstring Describe() const;  // "user@host:3306", "user@host/service" or the file name
+    // Signs in without a password of the app's: SQL Server's Windows sign-in (no user, issue
+    // #115), or Oracle's external login, user "/" or "/ as sysdba" (a wallet or the OS, issue #140).
+    bool ExternalSignIn() const;
 };
 
 // A database instance (issue #23): one server, or one SQLite file, that any number of saved

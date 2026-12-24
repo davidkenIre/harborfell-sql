@@ -255,9 +255,9 @@ std::string McpHost::Answer(const std::string& request) {
     const std::wstring key = p.id + L"|" + p.Describe();
     auto& conn = open_[key];
     if (!conn) {
-        // Windows authentication (SQL Server with no user, issue #115) has no password to ask for.
-        const bool windowsAuth = p.engine == EngineKind::SqlServer && p.user.empty();
-        if (p.engine != EngineKind::Sqlite && !windowsAuth && p.password.empty() && !p.savePassword) {
+        // Windows authentication (SQL Server with no user, issue #115) and Oracle's external
+        // login (issue #140) have no password to ask for.
+        if (p.engine != EngineKind::Sqlite && !p.ExternalSignIn() && p.password.empty() && !p.savePassword) {
             out = Error("This connection asks for its password each time, so an agent can't sign in to it. The user can "
                         "turn on Remember password for it in Harborfell SQL.");
         } else {

@@ -34,6 +34,7 @@
 #include "SshTunnel.h"
 #include "TestFramework.h"
 #include "Text.h"
+#include "TnsNames.h"
 
 using namespace sqc;
 
@@ -2798,6 +2799,59 @@ TEST(SshTunnelReachesTheDatabaseAndSaysWhichLegFailed) {
     CHECK(sshLeg.message.rfind(L"SSH to ", 0) == 0);
 }
 
+// Issue #140: finding and reading tnsnames.ora. A temporary TNS_ADMIN, so neither this
+// machine's own Oracle configuration nor any real alias is read; no server is needed.
+TEST(TnsNamesAreFoundThroughTnsAdmin) {
+    const std::wstring folder = TempPath(L"tns");
+    std::error_code ec;
+    std::filesystem::remove_all(folder, ec);
+    std::filesystem::create_directories(folder + L"\\shared");
+    {
+        std::ofstream f(folder + L"\\tnsnames.ora", std::ios::binary);
+        f << "# written by the tests\nSQCTEST.WORLD =\n  (DESCRIPTION =\n    (ADDRESS = (PROTOCOL = TCP)(HOST = dbserver)(PORT = 1522))\n"
+             "    (CONNECT_DATA = (SERVICE_NAME = orclpdb1)))\nIFILE = shared\\more.ora\nIFILE = missing.ora\n";
+        // An include that includes its includer: read once, not forever. With a forward slash: the
+    // public check takes a doubled backslash before a name for a network share.
+        std::ofstream more(folder + L"\\shared\\more.ora", std::ios::binary);
+        more << "SQCMORE = (DESCRIPTION = (ADDRESS = (HOST = elsewhere)) (CONNECT_DATA = (SID = X)))\nIFILE = ../tnsnames.ora\n";
+    }
+    wchar_t old[4096];
+    const DWORD oldN = GetEnvironmentVariableW(L"TNS_ADMIN", old, 4096);
+    SetEnvironmentVariableW(L"TNS_ADMIN", folder.c_str());
+    struct Restore {
+        const wchar_t* value;
+        ~Restore() { SetEnvironmentVariableW(L"TNS_ADMIN", value); }
+    } restore{oldN > 0 && oldN < 4096 ? old : nullptr};
+
+    const TnsNames tns = LoadTnsNames();
+    CHECK(tns.file == folder + L"\\tnsnames.ora");
+    CHECK(!tns.looked.empty() && tns.looked[0] == folder);
+    CHECK_EQ(tns.entries.size(), 2u);
+    CHECK(tns.problems.size() == 1 && tns.problems[0].find(L"missing.ora: couldn't be read") != std::wstring::npos);
+    const tns::Entry* e = tns::Find(tns.entries, L"sqctest");  // the .WORLD domain, as a bare name
+    CHECK(e && e->host == L"dbserver" && e->port == 1522 && e->service == L"orclpdb1");
+    const tns::Entry* m = tns::Find(tns.entries, L"SQCMORE");
+    CHECK(m && m->host == L"elsewhere" && m->port == 1521 && m->sid == L"X");
+    std::filesystem::remove_all(folder, ec);
+}
+
+// Issue #140: connecting through an alias. The Oracle client reads TNS_ADMIN from the environment
+// the process started with - setting it from inside the test was ORA-12154 even before the first
+// connect, while SQL*Plus with the same file in TNS_ADMIN connected - so the runner sets it:
+// SQC_TEST_TNS_ALIAS names an alias for the SQC_TEST_ORACLE database in the tnsnames.ora that
+// TNS_ADMIN points at. Unset, it skips.
+TEST(OracleConnectsThroughATnsAlias) {
+    wchar_t buf[256];
+    const DWORD n = GetEnvironmentVariableW(L"SQC_TEST_TNS_ALIAS", buf, 256);
+    if (n == 0 || n >= 256) SKIP("SQC_TEST_TNS_ALIAS not set (an alias for the SQC_TEST_ORACLE database, with TNS_ADMIN)");
+    ConnectionProfile alias = OracleOrSkip();
+    alias.host.clear();
+    alias.service.assign(buf, n);
+    const TestResult t = TestConnection(alias);
+    if (!t.ok) std::printf("    %s\n", Narrow(t.message).c_str());
+    CHECK(t.ok);
+    CHECK(alias.Describe() == alias.user + L"@" + alias.service);
+}
 // --- SQL Server engine (issue #115) ------------------------------------------------------------
 // Needs SQC_TEST_MSSQL=user/password@host:port/database, a throwaway database the login owns:
 // these tests create and drop sqc_t_* objects in its dbo schema. Unset or unreachable, they
