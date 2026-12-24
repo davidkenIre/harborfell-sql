@@ -138,6 +138,7 @@ void Settings::Load() {
     treeWidth = static_cast<float>(std::clamp<DWORD>(ReadDword(key, L"TreeWidth", 248), 180, 640));
     lastProfile = ReadString(key, L"LastConnection");
     sqlcmdServer = ReadString(key, L"SqlcmdServer");
+    sshTerminalHost = ReadString(key, L"SshTerminalHost");
     breakpoints = ReadLongString(key, L"Breakpoints");  // grows past ReadString's 256 characters
     callValues = ReadLongString(key, L"CallValues");
     watches = ReadLongString(key, L"Watches");
@@ -221,6 +222,7 @@ void Settings::Save() const {
     WriteQword(key, L"AssistantTokensIn", usageInput);
     WriteQword(key, L"AssistantTokensOut", usageOutput);
     WriteString(key, L"SqlcmdServer", sqlcmdServer);
+    WriteString(key, L"SshTerminalHost", sshTerminalHost);
     RegSetValueExW(key, L"LastConnection", 0, REG_SZ, reinterpret_cast<const BYTE*>(lastProfile.c_str()),
                    static_cast<DWORD>((lastProfile.size() + 1) * sizeof(wchar_t)));
     // The debugger's lists: no empty value left behind.

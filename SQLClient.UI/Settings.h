@@ -50,6 +50,8 @@ struct Settings {
     std::wstring lastProfile;   // connection id to offer first
     // The last sqlcmd server that reached sqlcmd's prompt, "user@server" or "server" (issue #109).
     std::wstring sqlcmdServer;
+    // The last host typed for the SSH terminal, [user@]host[:port] (issue #113).
+    std::wstring sshTerminalHost;
     std::wstring breakpoints;   // the debugger's, sqc::debug::SaveBreakpoints form (issue #50)
     std::wstring callValues;    // the Execute dialog's last values, sqc::call::SaveValues form (issue #51)
     std::wstring watches;       // the debugger's watch expressions, one a line (issue #52)

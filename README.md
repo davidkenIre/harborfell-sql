@@ -475,7 +475,7 @@ right-click a table and choose *Import data…*.
 **Terminal.** The **+** after the result tabs opens a terminal. It lists the
 profiles found on this machine: PowerShell 7, Windows PowerShell, Command Prompt,
 Git Bash (from Git for Windows, never WSL's `bash.exe`), the database clients
-SQL*Plus (started with `/nolog`), sqlcmd, mysql and sqlite3, and the coding CLIs
+SQL*Plus (started with `/nolog`), sqlcmd, mysql and sqlite3, SSH, and the coding CLIs
 Claude Code and GitHub Copilot CLI, each shown only when installed. A CLI installed
 with npm is a `.cmd` wrapper, which runs through `cmd.exe /d /s /c`; closing the tab
 ends it and the program it started. sqlcmd can't start unconnected, and the
@@ -484,7 +484,19 @@ the server, written as connections are named: `server` signs in with your Window
 login (`-E`), `user@server` with a SQL Server login (`-U`; sqlcmd asks for the
 password, which is never put on the command line). The last server that reached
 sqlcmd's prompt is remembered, and the menu also offers "sqlcmd on another server".
-A sqlcmd that exits without logging in says how to pick a server. Your own profiles come after them. A
+A sqlcmd that exits without logging in says how to pick a server.
+
+**SSH** (issue #113) opens a shell on a server with Windows' own OpenSSH
+client (`System32\OpenSSH\ssh.exe`, else an `ssh.exe` on PATH), the one the SSH
+tunnel uses. When the connection's instance has an SSH tunnel, the menu offers
+**SSH to** that server, with the instance's user, port and key file. A password
+or key passphrase saved with the tunnel is typed at ssh's own prompt (`user@host's
+password:` or `Enter passphrase for key`) and at no other, and never put on the
+command line. **SSH…** asks for `[user@]host[:port]`, remembers the last one, and
+leaves the password to you. Host keys are ssh's business: a new server asks to be
+trusted in the terminal, and the answer goes to your own `known_hosts`.
+
+Your own profiles come after them. A
 terminal starts in its profile's folder, else the connection's git folder, else
 your home folder. It is a real console, hosted with the Windows
 pseudo-console (ConPTY), so command-line tools behave as they do in Windows

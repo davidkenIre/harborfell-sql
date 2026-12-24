@@ -77,7 +77,8 @@ struct ClientLaunch {
 ClientLaunch ConnectedClient(const ConnectionProfile& c);
 
 // The client is asking for the password: the line the cursor is on ends "password:" (SQL*Plus
-// and mysql both say "Enter password: ").
+// and mysql both say "Enter password: ", ssh "user@host's password: "), or is ssh asking for a
+// key's passphrase ("Enter passphrase for key 'C:\...\id_ed25519': ", issue #113).
 bool IsPasswordPrompt(std::wstring_view cursorLine);
 
 // Running a script file in the client (issue #40): what to type at its prompt. SQL*Plus:
@@ -109,5 +110,28 @@ SqlcmdTarget ParseSqlcmdTarget(std::wstring_view text);
 std::wstring SqlcmdTargetText(const SqlcmdTarget& t);  // back to "user@server" / "server"
 std::wstring SqlcmdArguments(const SqlcmdTarget& t);   // -S server -E, or -S server -U user
 bool IsSqlcmd(std::wstring_view programPath);          // the file is sqlcmd.exe
+
+// SSH (issue #113): a shell on a server through Windows' own OpenSSH client, as the tunnel
+// (issue #94) uses. The built-in profile, like sqlcmd, needs somewhere to go: the current
+// connection's instance's SSH server with its saved user, port and key, or a host typed in as
+// [user@]host[:port], the last of which is remembered. A password or a key's passphrase saved
+// with the instance is typed at ssh's prompt, never put on the command line; a typed host's
+// password the user types themselves.
+struct SshTarget {
+    std::wstring user;  // empty: ssh's own default, the Windows user name
+    std::wstring host;
+    int port = 22;
+    std::wstring keyFile;  // -i; empty: the agent's keys, or ssh's default ones
+};
+// Empty host when the text is not one: blank, a space or quote in it, a bad port.
+SshTarget ParseSshTarget(std::wstring_view text);
+std::wstring SshTargetText(const SshTarget& t);  // back to user@host, with :port when not 22
+std::wstring SshArguments(const SshTarget& t);   // [-p port] [-i "key"] [user@]host
+SshTarget SshTargetFor(const SshSettings& ssh);  // an instance's tunnel settings, as a shell target
+bool IsSsh(std::wstring_view programPath);       // the file is ssh.exe
+// ssh's own secret prompts only: "user@host's password:" and "Enter passphrase for key '...':".
+// Stricter than IsPasswordPrompt, because the saved secret waits for its prompt for a while,
+// and once signed in the shell is the server's: passwd's "Current password:" must not get it.
+bool IsSshSecretPrompt(std::wstring_view cursorLine);
 
 }  // namespace sqc::term

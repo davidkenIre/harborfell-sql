@@ -33,6 +33,10 @@ std::vector<Profile> BuiltInProfiles(const KnownFolders& folders) {
     claude.alternatives = {L"claude.cmd"};
     Profile copilot = make(L"GitHub Copilot CLI", L"copilot.exe", L"", false);
     copilot.alternatives = {L"copilot.cmd"};
+    // Issue #113: Windows' OpenSSH, in System32 whatever PATH says, as the tunnel finds it; an
+    // ssh.exe on PATH (Git's) if the Windows feature isn't installed. The menu gives it a host.
+    Profile ssh = make(L"SSH", sys.empty() ? L"" : sys + L"\\OpenSSH\\ssh.exe", L"", false);
+    ssh.alternatives = {L"ssh.exe"};
     return {
         make(L"PowerShell", L"pwsh.exe", L"-NoLogo", false),
         make(L"Windows PowerShell", sys + L"\\WindowsPowerShell\\v1.0\\powershell.exe", L"-NoLogo", false),
@@ -47,6 +51,7 @@ std::vector<Profile> BuiltInProfiles(const KnownFolders& folders) {
         make(L"sqlcmd", L"sqlcmd.exe", L"", true),
         make(L"mysql", L"mysql.exe", L"", true),
         make(L"sqlite3", L"sqlite3.exe", L"", true),
+        ssh,
         claude,
         copilot,
     };
@@ -259,6 +264,12 @@ bool IsSqlcmd(std::wstring_view programPath) {
 
 bool IsPasswordPrompt(std::wstring_view line) {
     while (!line.empty() && (line.back() == L' ' || line.back() == L'\t')) line.remove_suffix(1);
+    // ssh's "Enter passphrase for key 'path':" (issue #113).
+    if (line.size() > 2 && line.substr(line.size() - 2) == L"':") {
+        std::wstring lower(line);
+        for (auto& ch : lower) ch = static_cast<wchar_t>(std::towlower(ch));
+        if (lower.find(L"passphrase for key '") != std::wstring::npos) return true;
+    }
     constexpr std::wstring_view kEnd = L"password:";
     if (line.size() < kEnd.size()) return false;
     const std::wstring_view tail = line.substr(line.size() - kEnd.size());
@@ -267,4 +278,80 @@ bool IsPasswordPrompt(std::wstring_view line) {
     return true;
 }
 
+SshTarget ParseSshTarget(std::wstring_view text) {
+    SshTarget t;
+    std::wstring s(text);
+    while (!s.empty() && std::iswspace(s.front())) s.erase(s.begin());
+    while (!s.empty() && std::iswspace(s.back())) s.pop_back();
+    if (s.empty() || s.find_first_of(L" \t\"'") != std::wstring::npos) return {};
+    const size_t at = s.rfind(L'@');
+    if (at != std::wstring::npos) {
+        t.user = s.substr(0, at);
+        s = s.substr(at + 1);
+        if (t.user.empty()) return {};
+    }
+    // host:port, or [v6 address]:port; a bare v6 address has colons of its own and no port.
+    if (!s.empty() && s.front() == L'[') {
+        const size_t close = s.find(L']');
+        if (close == std::wstring::npos) return {};
+        t.host = s.substr(1, close - 1);
+        s = s.substr(close + 1);
+        if (!s.empty() && s.front() != L':') return {};
+    } else if (s.find(L':') == s.rfind(L':') && s.find(L':') != std::wstring::npos) {
+        t.host = s.substr(0, s.find(L':'));
+        s = s.substr(s.find(L':'));
+    } else {
+        t.host = s;
+        s.clear();
+    }
+    if (!s.empty()) {  // ":port"
+        const std::wstring digits = s.substr(1);
+        if (digits.empty() || digits.size() > 5 || digits.find_first_not_of(L"0123456789") != std::wstring::npos) return {};
+        t.port = std::stoi(digits);
+        if (t.port < 1 || t.port > 65535) return {};
+    }
+    if (t.host.empty()) return {};
+    return t;
+}
+
+std::wstring SshTargetText(const SshTarget& t) {
+    if (t.host.empty()) return {};
+    const std::wstring host = t.host.find(L':') != std::wstring::npos ? L"[" + t.host + L"]" : t.host;
+    return (t.user.empty() ? L"" : t.user + L"@") + host + (t.port == 22 ? L"" : L":" + std::to_wstring(t.port));
+}
+
+std::wstring SshArguments(const SshTarget& t) {
+    std::wstring a;
+    if (t.port != 22) a += L"-p " + std::to_wstring(t.port) + L" ";
+    if (!t.keyFile.empty()) a += L"-i " + QuoteArgument(t.keyFile) + L" ";
+    return a + (t.user.empty() ? L"" : t.user + L"@") + t.host;
+}
+
+SshTarget SshTargetFor(const SshSettings& ssh) {
+    SshTarget t;
+    if (!ssh.On()) return t;
+    t.user = ssh.user;
+    t.host = ssh.host;
+    t.port = ssh.port;
+    if (ssh.auth == SshAuth::Key) t.keyFile = ssh.keyFile;
+    return t;
+}
+
+bool IsSsh(std::wstring_view path) {
+    const size_t slash = path.find_last_of(L"\\/");
+    std::wstring name(slash == std::wstring_view::npos ? path : path.substr(slash + 1));
+    for (auto& ch : name) ch = static_cast<wchar_t>(std::towlower(ch));
+    return name == L"ssh.exe" || name == L"ssh";
+}
+
+bool IsSshSecretPrompt(std::wstring_view line) {
+    while (!line.empty() && (line.back() == L' ' || line.back() == L'\t')) line.remove_suffix(1);
+    std::wstring lower(line);
+    for (auto& ch : lower) ch = static_cast<wchar_t>(std::towlower(ch));
+    constexpr std::wstring_view kPassword = L"'s password:";
+    if (lower.size() > kPassword.size() && std::wstring_view(lower).substr(lower.size() - kPassword.size()) == kPassword &&
+        lower.find(L'@') != std::wstring::npos)
+        return true;
+    return lower.rfind(L"enter passphrase for key '", 0) == 0 && lower.size() > 2 && lower.substr(lower.size() - 2) == L"':";
+}
 }  // namespace sqc::term

@@ -161,7 +161,7 @@ TEST(TerminalResizeKeepsTheCursorLine) {
 
 TEST(TerminalProfilesBuiltInAndCommandLines) {
     const auto profiles = BuiltInProfiles({L"C:\\Windows\\System32", L"C:\\Program Files", L"C:\\Users\\u\\AppData\\Local"});
-    CHECK_EQ(profiles.size(), size_t(10));
+    CHECK_EQ(profiles.size(), size_t(11));
     CHECK(profiles[0].name == L"PowerShell" && profiles[0].program == L"pwsh.exe" && !profiles[0].database);
     CHECK(profiles[1].program == L"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
     CHECK(profiles[2].program == L"C:\\Windows\\System32\\cmd.exe");
@@ -172,11 +172,14 @@ TEST(TerminalProfilesBuiltInAndCommandLines) {
     CHECK(profiles[3].alternatives.size() == 1 &&
           profiles[3].alternatives[0] == L"C:\\Users\\u\\AppData\\Local\\Programs\\Git\\bin\\bash.exe");
     CHECK(profiles[4].name == L"SQL*Plus" && profiles[4].arguments == L"/nolog" && profiles[4].database);
+    // Issue #113: Windows' OpenSSH from System32, else an ssh.exe on PATH.
+    CHECK(profiles[8].name == L"SSH" && profiles[8].program == L"C:\\Windows\\System32\\OpenSSH\\ssh.exe" && !profiles[8].database);
+    CHECK(profiles[8].alternatives.size() == 1 && profiles[8].alternatives[0] == L"ssh.exe");
     // Issues #106, #107: the native .exe, else npm's .cmd wrapper.
-    CHECK(profiles[8].name == L"Claude Code" && profiles[8].program == L"claude.exe" && !profiles[8].database);
-    CHECK(profiles[8].alternatives.size() == 1 && profiles[8].alternatives[0] == L"claude.cmd");
-    CHECK(profiles[9].name == L"GitHub Copilot CLI" && profiles[9].program == L"copilot.exe");
-    CHECK(profiles[9].alternatives.size() == 1 && profiles[9].alternatives[0] == L"copilot.cmd");
+    CHECK(profiles[9].name == L"Claude Code" && profiles[9].program == L"claude.exe" && !profiles[9].database);
+    CHECK(profiles[9].alternatives.size() == 1 && profiles[9].alternatives[0] == L"claude.cmd");
+    CHECK(profiles[10].name == L"GitHub Copilot CLI" && profiles[10].program == L"copilot.exe");
+    CHECK(profiles[10].alternatives.size() == 1 && profiles[10].alternatives[0] == L"copilot.cmd");
     for (const auto& p : profiles) CHECK(p.builtIn);
     // No Program Files known: no fixed path for Git Bash, so it is offered only beside git.exe.
     CHECK(BuiltInProfiles({L"C:\\Windows\\System32", L"", L""})[3].program.empty());
@@ -360,4 +363,40 @@ TEST(TerminalSqlcmdTargets) {
         CHECK(ParseSqlcmdTarget(bad).server.empty());
     CHECK(IsSqlcmd(L"C:\\Program Files\\Microsoft SQL Server\\Tools\\Binn\\SQLCMD.EXE") && IsSqlcmd(L"sqlcmd.exe"));
     CHECK(!IsSqlcmd(L"C:\\x\\sqlcmdx.exe") && !IsSqlcmd(L"mysql.exe"));
+}
+
+// Issue #113: where the SSH terminal goes, and what it is told.
+TEST(TerminalSshTargets) {
+    using namespace sqc::term;
+    SshTarget t = ParseSshTarget(L"  deploy@dbserver:2222 ");
+    CHECK(t.user == L"deploy" && t.host == L"dbserver" && t.port == 2222);
+    CHECK(SshTargetText(t) == L"deploy@dbserver:2222");
+    CHECK(SshArguments(t) == L"-p 2222 deploy@dbserver");
+    t = ParseSshTarget(L"dbserver");
+    CHECK(t.user.empty() && t.port == 22 && SshArguments(t) == L"dbserver" && SshTargetText(t) == L"dbserver");
+    t = ParseSshTarget(L"me@[fe80::1]:23");
+    CHECK(t.host == L"fe80::1" && t.port == 23 && SshTargetText(t) == L"me@[fe80::1]:23");
+    CHECK(ParseSshTarget(L"fe80::1").host == L"fe80::1");  // a bare v6 address: no port in it
+    for (const wchar_t* bad : {L"", L"  ", L"a b", L"@host", L"host:", L"host:0", L"host:70000", L"host:x", L"\"host\"", L"[::1"})
+        CHECK(ParseSshTarget(bad).host.empty());
+
+    sqc::SshSettings s;
+    CHECK(SshTargetFor(s).host.empty());  // no tunnel, nowhere to go
+    s.host = L"jump";
+    s.port = 2200;
+    s.user = L"ops";
+    s.auth = sqc::SshAuth::Key;
+    s.keyFile = L"C:\\keys\\my key";
+    t = SshTargetFor(s);
+    CHECK(SshArguments(t) == L"-p 2200 -i \"C:\\keys\\my key\" ops@jump");
+    s.auth = sqc::SshAuth::Agent;  // the key file is only for Key
+    CHECK(SshArguments(SshTargetFor(s)) == L"-p 2200 ops@jump");
+
+    CHECK(IsSsh(L"C:\\Windows\\System32\\OpenSSH\\SSH.EXE") && !IsSsh(L"C:\\x\\sshd.exe"));
+    // ssh's prompts: the password, and a key's passphrase.
+    CHECK(IsPasswordPrompt(L"ops@jump's password: "));
+    CHECK(IsPasswordPrompt(L"Enter passphrase for key 'C:\\keys\\id_ed25519': "));
+    CHECK(!IsPasswordPrompt(L"Are you sure you want to continue connecting (yes/no/[fingerprint])? "));
+    CHECK(IsSshSecretPrompt(L"ops@jump's password: ") && IsSshSecretPrompt(L"Enter passphrase for key 'C:\\k': "));
+    CHECK(!IsSshSecretPrompt(L"Current password: ") && !IsSshSecretPrompt(L"[sudo] password for ops: "));
 }

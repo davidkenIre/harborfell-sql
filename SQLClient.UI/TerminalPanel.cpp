@@ -179,6 +179,27 @@ void App::ShowTerminalMenu(const Rect& anchor) {
             if (known) items.push_back({L"sqlcmd on another server\u2026", {}, false, true, [this, c] { NewSqlcmd(c, true); }});
             continue;
         }
+        // Issue #113: SSH to the connection's own SSH server, with the instance's user, port and
+        // key; else, or as well, to the last host typed; and to another.
+        if (c.profile.builtIn && sqc::term::IsSsh(c.profile.program)) {
+            if (c.path.empty()) {
+                items.push_back({name, L"OpenSSH Client not installed", false, false, [] {}});
+                continue;
+            }
+            if (Connected() && current.ssh.On()) {
+                const sqc::term::SshTarget target = sqc::term::SshTargetFor(current.ssh);
+                const std::wstring secret = current.ssh.auth == sqc::SshAuth::Agent ? std::wstring() : current.ssh.secret;
+                items.push_back({L"SSH to " + current.ssh.host, sqc::term::SshTargetText(target), false, true,
+                                 [this, c, target, secret] { NewSsh(c, target, secret, false); }});
+            }
+            const sqc::term::SshTarget last = sqc::term::ParseSshTarget(settings.sshTerminalHost);
+            if (!last.host.empty())
+                items.push_back({name, settings.sshTerminalHost, false, true, [this, c, last] { NewSsh(c, last, {}, false); }});
+            items.push_back({last.host.empty() && !(Connected() && current.ssh.On()) ? name + L"\u2026" : L"SSH to another host\u2026",
+                             last.host.empty() ? shell::FileName(c.path) : std::wstring(), false, true,
+                             [this, c] { NewSsh(c, {}, {}, true); }});
+            continue;
+        }
         items.push_back({name, c.path.empty() ? L"not found" : shell::FileName(c.path), false, !c.path.empty(),
                          [this, c] { NewTerminal(c); }});
     }
@@ -229,6 +250,42 @@ void App::NewSqlcmd(const TerminalChoice& choice, bool askServer) {
                }
                start(target);
            });
+}
+
+void App::NewSsh(const TerminalChoice& choice, sqc::term::SshTarget target, std::wstring secret, bool askHost) {
+    if (askHost) {
+        Prompt(L"SSH to which host?",
+               L"user@host, or host to sign in as your Windows user name. Add :port for a port other than 22.\n\n"
+               L"ssh asks for the password itself, in the terminal; a key in the SSH agent, or ssh's default key, "
+               L"is used without asking.",
+               settings.sshTerminalHost, L"user@host", L"Open", [this, choice](std::wstring text) {
+                   const sqc::term::SshTarget t = sqc::term::ParseSshTarget(text);
+                   if (t.host.empty()) {
+                       ShowMessage(L"That isn't a host ssh can use",
+                                   L"Type a host name or address, optionally with the user first (deploy@dbserver) and a port "
+                                   L"after (dbserver:2222). No spaces or quotes.");
+                       return;
+                   }
+                   settings.sshTerminalHost = sqc::term::SshTargetText(t);
+                   settings.Save();
+                   NewSsh(choice, t, {}, false);
+               });
+        return;
+    }
+    auto term = std::make_unique<Terminal>();
+    term->id = nextTerminalId_++;
+    term->name = L"ssh " + sqc::term::SshTargetText(target);
+    term->ssh = true;
+    if (!secret.empty()) {
+        // As the database clients' passwords (issue #38): typed once, at the prompt, and
+        // forgotten after 30 seconds - long enough to answer a first host-key question.
+        term->typePassword = true;
+        term->pendingPassword = std::move(secret);
+        term->passwordUntil = GetTickCount64() + 30000;
+    }
+    FileLog::Write(L"Terminal: ssh to %s", sqc::term::SshTargetText(target).c_str());
+    StartTerminal(std::move(term), sqc::term::CommandLine(choice.path, sqc::term::SshArguments(target), CmdExe()),
+                  sqc::term::StartFolder(choice.profile, git.folder, HomeFolder()));
 }
 
 MenuItem App::ConnectedClientItem(const sqc::ConnectionProfile& profile) {
@@ -362,7 +419,8 @@ void App::OnTerminalEvents(uint64_t id) {
                 SecureZeroMemory(t.pendingPassword.data(), t.pendingPassword.size() * sizeof(wchar_t));
                 t.pendingPassword.clear();
                 t.passwordUntil = 0;
-            } else if (sqc::term::IsPasswordPrompt(sqc::term::Screen::RowText(t.screen.Line(t.screen.CursorRow())))) {
+            } else if (const std::wstring line = sqc::term::Screen::RowText(t.screen.Line(t.screen.CursorRow()));
+                       t.ssh ? sqc::term::IsSshSecretPrompt(line) : sqc::term::IsPasswordPrompt(line)) {
                 std::string bytes = sqc::Narrow(t.pendingPassword) + "\r";
                 t.session->Write(bytes);
                 SecureZeroMemory(bytes.data(), bytes.size());

@@ -2937,3 +2937,24 @@ password, and an SSH tunnel refused aliases.
 - **An SSH tunnel with an alias** takes the alias's first address with a host. It can only
   forward one port, so failover addresses can't be followed. A descriptor typed in the service
   field is still refused, with a message saying to enter the host.
+## SSH terminal (2026-12-24, issue #113)
+
+Asked for after the SSH tunnel (#94). The built-in profile follows sqlcmd's pattern (#109),
+because ssh likewise has nothing useful to do without a target.
+
+- **Two kinds of target.** The current connection's instance's tunnel server is one, with its
+  user, port and key file (`SshTargetFor`). A typed `[user@]host[:port]` is the other, and the
+  last one is remembered. Agent sign-in needs nothing from the app. A saved password, or a key's
+  passphrase, is typed at the prompt, as the database clients' passwords are (#38). It is never
+  put on the command line and never in the environment.
+- **A stricter prompt check for SSH.** `IsPasswordPrompt` accepts any line ending in
+  "password:". The secret waits up to 30 seconds, long enough to answer a first host-key
+  question, and by then the shell may already be the server's, where `passwd`'s
+  "Current password:" would get it. So an SSH tab uses `IsSshSecretPrompt`, which accepts only
+  ssh's own "user@host's password:" and "Enter passphrase for key '...':".
+- **Host keys stay with ssh.** The terminal uses the user's own `known_hosts`, as ssh in Windows
+  Terminal would, so a first connection asks in the tab. In the screen test, the question was
+  answered "no" so that the test wrote nothing to the user's file. That showed the launch, the
+  host check and the remembered host. A sign-in all the way through wasn't run, because it would
+  have meant trusting the test server's key in the user's own `known_hosts`, or saving the test
+  password in a profile.

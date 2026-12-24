@@ -917,6 +917,7 @@ struct Terminal {
     // sqlcmd (issue #109): the program is sqlcmd; whether it has reached its "1>" prompt; and the
     // server it was given, remembered for the next sqlcmd once it does.
     bool sqlcmd = false, reachedPrompt = false;
+    bool ssh = false;  // the built-in SSH (issue #113): its secret goes only to ssh's own prompts
     std::wstring sqlcmdServer;
     // The mouse selection (issue #39), by line number so it stays on its text as output scrolls.
     bool selecting = false, hasSelection = false;
@@ -993,6 +994,9 @@ public:
     void NewTerminal(const TerminalChoice& choice);
     // The built-in sqlcmd (issue #109): on the remembered server, or asks for one first.
     void NewSqlcmd(const TerminalChoice& choice, bool askServer);
+    // The built-in SSH (issue #113): to `target`, typing `secret` (a password or a key's
+    // passphrase) at ssh's prompt if there is one; or, with askHost, asks for a host first.
+    void NewSsh(const TerminalChoice& choice, sqc::term::SshTarget target, std::wstring secret, bool askHost);
     void ShowTerminalMenu(const Rect& anchor);  // "New terminal": the profiles
     // Issue #38: the connection's own client (SQL*Plus, mysql, sqlite3) started logged in to it.
     // The menu item for it - "Open in SQL*Plus" - disabled with the reason when the client is
