@@ -21,8 +21,9 @@ So "closed" rather than "merged" on your pull request is expected: check the not
 
 ## Before you start
 
-- For anything larger than a small fix, open an issue first, so we can agree on the approach
-  before you spend time on it.
+- For anything larger than a small fix, open a draft pull request early, describing what you
+  plan, so we can agree on the approach before you spend much time on it. Bug reports and
+  feature requests go through [ironbarksql.com/feedback](https://ironbarksql.com/feedback/).
 - Keep a pull request to one change. Small ones are reviewed sooner.
 
 ## Building and testing
