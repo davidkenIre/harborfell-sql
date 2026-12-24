@@ -150,6 +150,8 @@ void Settings::Load() {
     assistantEffort = static_cast<int>(std::min<DWORD>(2, ReadDword(key, L"AssistantEffort", 1)));
     assistantGitApproval = static_cast<int>(std::min<DWORD>(2, ReadDword(key, L"AssistantGitApproval", 0)));
     assistantNoticeShown = ReadDword(key, L"AssistantNoticeShown", 0) != 0;
+    assistantProvider = ReadDword(key, L"AssistantProvider", 0) == 1 ? 1 : 0;
+    copilotNoticeShown = ReadDword(key, L"CopilotNoticeShown", 0) != 0;
     usageMonth = static_cast<int>(ReadDword(key, L"AssistantUsageMonth", 0));
     usageInput = ReadQword(key, L"AssistantTokensIn");
     usageOutput = ReadQword(key, L"AssistantTokensOut");
@@ -218,6 +220,8 @@ void Settings::Save() const {
     WriteDword(key, L"AssistantEffort", static_cast<DWORD>(assistantEffort));
     WriteDword(key, L"AssistantGitApproval", static_cast<DWORD>(assistantGitApproval));
     WriteDword(key, L"AssistantNoticeShown", assistantNoticeShown);
+    WriteDword(key, L"AssistantProvider", static_cast<DWORD>(assistantProvider));
+    WriteDword(key, L"CopilotNoticeShown", copilotNoticeShown);
     WriteDword(key, L"AssistantUsageMonth", static_cast<DWORD>(usageMonth));
     WriteQword(key, L"AssistantTokensIn", usageInput);
     WriteQword(key, L"AssistantTokensOut", usageOutput);

@@ -375,7 +375,7 @@ void ShowEditorMenu(App& app, Document* d) {
     };
     std::vector<MenuItem> items;
     if (app.AssistantAvailable()) {
-        items.push_back({L"Ask Claude about the selection", {}, false, sel, [&app, b] { app.AskAssistant(L"", b->SelectedText(), false); }});
+        items.push_back({L"Ask " + std::wstring(app.AssistantName()) + L" about the selection", {}, false, sel, [&app, b] { app.AskAssistant(L"", b->SelectedText(), false); }});
         items.push_back(MenuItem::Separator());
     }
     items.push_back({sel ? L"Execute selection" : L"Execute statement", L"F9", false, true, [&app] { app.ExecuteCurrent(); }});
@@ -532,7 +532,7 @@ void PaintMessages(App& app, Document& d, const Rect& r) {
                 const std::wstring sql = m.sql.rfind(L"(", 0) == 0 ? std::wstring() : m.sql;  // "(object browser)" is not SQL
                 app.AskAssistant(L"This failed with:\n" + m.text + L"\nExplain the error and how to fix it.", sql, true);
             }
-            if (overExplain) ui.Tooltip(L"Ask Claude to explain this error");
+            if (overExplain) ui.Tooltip(L"Ask " + std::wstring(app.AssistantName()) + L" to explain this error");
         }
         if (hov && !overExplain && ui.in.doubleClick)
             app.ShowValue(m.kind == MessageLine::Kind::Error ? L"Error" : L"Message", m.text + L"\n\n" + m.sql);

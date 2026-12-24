@@ -251,7 +251,61 @@ void PaintSettingsPage(App& app, const Rect& c) {
     // The Claude assistant (issue #15). The key is written once and never shown again: only
     // Test, Replace and Remove act on it.
     auto assistant = [&] {
-        card(L"Assistant", L"Claude in the SQL editor");
+        card(L"Assistant", L"Claude or GitHub Copilot in the SQL editor");
+        // Issue #64. The middle level is the one most people want: a commit or a branch stays on
+        // this machine and is easy to undo; a push reaches everyone and a pull rewrites files.
+        auto gitRow = [&] {
+            static const wchar_t* const gitDetail[] = {
+                L"The assistant asks before every commit, push, pull or branch change",
+                L"Commits and branch changes run at once; push and pull still ask. Production always asks",
+                L"Everything runs at once. Production always asks"};
+            const int level = std::clamp(settings.assistantGitApproval, 0, 2);
+            row(L'\uE8A1', L"Git changes by the assistant", gitDetail[level], 360, [&](const Rect& r) {
+                const std::wstring_view options[] = {L"Ask every time", L"Commit freely", L"Don't ask"};
+                const int chosen = ui.Segmented(MakeId("settings.gitapproval"), r, options, level);
+                if (chosen != settings.assistantGitApproval) {
+                    settings.assistantGitApproval = chosen;
+                    app.SaveSettings();
+                }
+            });
+        };
+        // Issue #105: one provider at a time, never both.
+        const bool copilot = settings.assistantProvider == 1;
+        row(L'\uE8AB', L"Provider",
+            copilot ? L"GitHub Copilot, with your own GitHub account and Copilot plan" : L"Claude, with your own Anthropic API key", 264,
+            [&](const Rect& r) {
+                const std::wstring_view options[] = {L"Claude", L"GitHub Copilot"};
+                const int chosen = ui.Segmented(MakeId("settings.provider"), r, options, settings.assistantProvider);
+                if (chosen != settings.assistantProvider) app.Defer([&app, chosen] { app.SetAssistantProvider(chosen); });
+            });
+        if (copilot) {
+            // The user's own Copilot CLI (CopilotClient.h). Signing in is the CLI's: the app keeps
+            // no GitHub credential, so there is nothing here to store, show or remove.
+            const bool found = !app.copilotPath.empty();
+            const std::wstring status =
+                found ? L"Found: " + app.copilotPath + L". It holds your GitHub sign-in; Harborfell SQL keeps no credential."
+                      : std::wstring(L"Not installed. Install it with  winget install GitHub.Copilot , then sign in.");
+            const float bw = 104;
+            row(found ? L'\uE756' : L'\uE7BA', L"GitHub Copilot CLI", status, found ? 2 * bw + 6 : bw, [&](const Rect& r) {
+                float bx = r.left;
+                if (found) {
+                    if (ui.Button(MakeId("settings.copilot.signin"), MakeRect(bx, r.top, bw, 32), L"Sign in\u2026"))
+                        app.Defer([&app] { app.CopilotSignIn(); });
+                    if (ui.Hovered(MakeId("settings.copilot.signin"), MakeRect(bx, r.top, bw, 32)))
+                        ui.Tooltip(L"Runs copilot login in a terminal tab. To sign out, run /logout in Copilot CLI.");
+                    bx += bw + 6;
+                }
+                if (ui.Button(MakeId("settings.copilot.find"), MakeRect(bx, r.top, bw, 32), L"Look again")) {
+                    app.copilotPath = sqc::FindCopilot();
+                    FileLog::Write(L"Copilot CLI: %s", app.copilotPath.empty() ? L"not found" : app.copilotPath.c_str());
+                }
+            });
+            row(L'\uE9D2', L"Usage", L"Each question uses requests from your Copilot plan; Copilot chooses the model (github.com/settings/copilot)",
+                0, nullptr);
+            gitRow();
+            endCard();
+            return;
+        }
         static std::wstring keyText;
         static TextBoxState keyState;
         static bool replacing = false;
@@ -327,21 +381,7 @@ void PaintSettingsPage(App& app, const Rect& c) {
                     app.SaveSettings();
                 }
             });
-            // Issue #64. The middle level is the one most people want: a commit or a branch stays on
-            // this machine and is easy to undo; a push reaches everyone and a pull rewrites files.
-            static const wchar_t* const gitDetail[] = {
-                L"Claude asks before every commit, push, pull or branch change",
-                L"Commits and branch changes run at once; push and pull still ask. Production always asks",
-                L"Everything runs at once. Production always asks"};
-            const int level = std::clamp(settings.assistantGitApproval, 0, 2);
-            row(L'\uE8A1', L"Git changes by Claude", gitDetail[level], 360, [&](const Rect& r) {
-                const std::wstring_view options[] = {L"Ask every time", L"Commit freely", L"Don't ask"};
-                const int chosen = ui.Segmented(MakeId("settings.gitapproval"), r, options, level);
-                if (chosen != settings.assistantGitApproval) {
-                    settings.assistantGitApproval = chosen;
-                    app.SaveSettings();
-                }
-            });
+            gitRow();
             const std::wstring usage = sqc::FormatCount(settings.usageInput) + L" input (cached reads included)  \u00B7  " +
                                        sqc::FormatCount(settings.usageOutput) + L" output, as the API reported them";
             row(L'\uE9D2', L"Tokens used this month", usage, 0, nullptr);

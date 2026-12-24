@@ -3562,3 +3562,43 @@ TEST(SqlServerSchemaCompareScriptMakesThemMatch) {
     CHECK(rows("SELECT qty FROM sqc_cmp_tgt.child").size() == 1);  // its row survived
     clean();
 }
+
+// Issue #105: a Copilot tool call reaches the app over the chat pipe, waits for its answer, and
+// gets it back - here with no Copilot and no window, the test standing in for both.
+TEST(ChatToolPipeCarriesACallAndItsAnswer) {
+    std::mutex m;
+    std::condition_variable cv;
+    bool woken = false;
+    ChatToolPipe pipe([&] {
+        std::lock_guard<std::mutex> lock(m);
+        woken = true;
+        cv.notify_all();
+    });
+    CHECK(pipe.Name().rfind(L"\\\\.\\pipe\\HarborfellSQL-chat-", 0) == 0);
+    std::string reply, error;
+    bool sent = false;
+    std::thread client([&] {
+        Sleep(100);  // the accept thread has made the pipe by then
+        sent = McpPipeRequest(pipe.Name(), R"({"token":"t1","tool":"list_objects","input":{"schema":"shop"}})", reply, error);
+    });
+    {
+        std::unique_lock<std::mutex> lock(m);
+        cv.wait_for(lock, std::chrono::seconds(10), [&] { return woken; });
+    }
+    std::vector<ChatToolPipe::Call> calls;
+    pipe.Take(calls);
+    CHECK_EQ(calls.size(), static_cast<size_t>(1));
+    if (!calls.empty()) {
+        CHECK_EQ(calls[0].token, std::string("t1"));
+        CHECK_EQ(calls[0].tool, std::string("list_objects"));
+        CHECK_EQ(calls[0].input.Get("schema").AsString(), std::string("shop"));
+        pipe.Answer(calls[0].id, "3 tables", false);
+    }
+    client.join();
+    CHECK(sent);
+    const json::Value r = json::Parse(reply.empty() ? std::string("{}") : reply);
+    CHECK_EQ(r.Get("text").AsString(), std::string("3 tables"));
+    CHECK(!r.Get("error").AsBool());
+    CHECK_EQ(NewChatToken().size(), static_cast<size_t>(32));
+    CHECK(NewChatToken() != NewChatToken());
+}

@@ -23,6 +23,7 @@ add_library(SQLClient.Core STATIC
     Instances.cpp Instances.h
     Json.cpp Json.h
     Mcp.cpp Mcp.h
+    Copilot.cpp Copilot.h
     ObjectActions.cpp ObjectActions.h
     ResultData.cpp ResultData.h
     ResultExport.cpp ResultExport.h

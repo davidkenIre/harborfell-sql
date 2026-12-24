@@ -1,9 +1,11 @@
 // The Claude assistant's protocol and safety logic (issues #13, #14, #15), without a network:
 // canned server-sent event streams stand in for the API.
 
+#include <algorithm>
 #include <string>
 
 #include "Assistant.h"
+#include "Copilot.h"
 #include "Json.h"
 #include "TestFramework.h"
 #include "Text.h"
@@ -415,4 +417,151 @@ TEST(SystemPromptDescribesTheGitApprovalLevel) {
     c.gitApproval = 2;
     CHECK(SystemPrompt(c).find("let them run without asking") != std::string::npos);
     CHECK(SystemPrompt(c).find("Production connection the user is always asked") != std::string::npos);
+}
+
+// --- GitHub Copilot as the provider (issue #105) ------------------------------------------------
+
+TEST(CopilotSeesOnlyTheAppsTools) {
+    const auto args = copilot::Arguments();
+    CHECK(!args.empty() && args.front() == L"--acp");
+    auto at = std::find(args.begin(), args.end(), L"--available-tools");
+    CHECK(at != args.end());
+    // Everything after it is one of the app's tools, by the name Copilot gives an MCP tool.
+    size_t ours = 0;
+    for (auto i = at + 1; i != args.end(); ++i, ++ours) CHECK(i->rfind(L"harborfell-chat-", 0) == 0);
+    CHECK_EQ(ours, copilot::ToolNames().size());
+    for (const wchar_t* name : {L"harborfell-chat-run_read_only_query", L"harborfell-chat-run_statement", L"harborfell-chat-write_step",
+                                L"harborfell-chat-git_commit"})
+        CHECK(std::find(args.begin(), args.end(), name) != args.end());
+    CHECK(std::find(args.begin(), args.end(), L"--disable-builtin-mcps") != args.end());
+    CHECK(std::find(args.begin(), args.end(), L"--no-custom-instructions") != args.end());
+    // tools/list gives the same set, with MCP's inputSchema.
+    const json::Value tools = copilot::ChatTools();
+    CHECK_EQ(tools.Size(), copilot::ToolNames().size());
+    CHECK(tools.At(0).Get("inputSchema").IsObject());
+}
+
+TEST(CopilotToolsOfferedAsClaudesAre) {
+    Context c;
+    std::string why;
+    CHECK(!copilot::Offered("list_objects", c, why));  // not connected
+    c.connected = true;
+    c.access = Access::SchemaOnly;
+    CHECK(copilot::Offered("list_objects", c, why));
+    CHECK(!copilot::Offered("run_read_only_query", c, why));
+    CHECK(why.find("schema only") != std::string::npos);
+    c.access = Access::Full;
+    c.mode = Mode::ReadOnly;
+    CHECK(copilot::Offered("run_read_only_query", c, why));
+    CHECK(!copilot::Offered("run_statement", c, why));
+    CHECK(why.find("Read only") != std::string::npos);
+    c.mode = Mode::Ask;
+    CHECK(copilot::Offered("run_statement", c, why));
+    CHECK(!copilot::Offered("git_status", c, why));  // no git folder
+    c.git = true;
+    CHECK(copilot::Offered("git_status", c, why));
+    c.scripts = true;  // issue #71: steps, not run_statement
+    CHECK(!copilot::Offered("run_statement", c, why));
+    CHECK(copilot::Offered("write_step", c, why));
+    CHECK(!copilot::Offered("powershell", c, why));
+}
+
+TEST(CopilotMessagesParse) {
+    using Kind = copilot::Incoming::Kind;
+    auto r = copilot::Parse(R"({"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}})");
+    CHECK(r.kind == Kind::Response);
+    CHECK_EQ(r.result.Get("stopReason").AsString(), std::string("end_turn"));
+    auto u = copilot::Parse(
+        R"({"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Hello"}}}})");
+    CHECK(u.kind == Kind::Update);
+    CHECK_EQ(u.session, std::string("s1"));
+    CHECK_EQ(u.update, std::string("agent_message_chunk"));
+    CHECK_EQ(u.text, std::string("Hello"));
+    // As the CLI (1.0.129) sent them in the probe of issue #105.
+    auto call = copilot::Parse(
+        R"({"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"tool_call","toolCallId":"call_1","title":"harborfell-chat-list_objects","kind":"read","status":"pending","rawInput":{}}}})");
+    CHECK(call.kind == Kind::Update && copilot::IsOurToolCall(call));
+    auto other = call;
+    other.title = "powershell";
+    CHECK(!copilot::IsOurToolCall(other));
+    other.title = "harborfell-chat-powershell";  // our prefix, not our tool
+    CHECK(!copilot::IsOurToolCall(other));
+    auto perm = copilot::Parse(
+        R"({"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"call_1","title":"list_objects","kind":"other"},"options":[{"optionId":"allow_once","kind":"allow_once","name":"Allow once"},{"optionId":"allow_always","kind":"allow_always","name":"Always allow"},{"optionId":"reject_once","kind":"reject_once","name":"Deny"}]}})");
+    CHECK(perm.kind == Kind::Permission);
+    CHECK_EQ(perm.toolCallId, std::string("call_1"));
+    CHECK(copilot::Parse(R"({"jsonrpc":"2.0","id":9,"method":"fs/read_text_file","params":{"path":"C:\\x"}})").kind == Kind::Request);
+    CHECK(copilot::Parse(R"({"jsonrpc":"2.0","method":"github.com/copilot/sessionEvent","params":{}})").kind == Kind::Notification);
+    CHECK(copilot::Parse("not json").kind == Kind::Invalid);
+}
+
+TEST(CopilotPermissionsOnlyForTheAppsCalls) {
+    auto perm = copilot::Parse(
+        R"({"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"s1","toolCall":{"toolCallId":"call_1","title":"list_objects"},"options":[{"optionId":"a1","kind":"allow_once"},{"optionId":"a2","kind":"allow_always"},{"optionId":"r1","kind":"reject_once"},{"optionId":"r2","kind":"reject_always"}]}})");
+    CHECK_EQ(copilot::PermissionOption(perm, {"call_1"}), std::string("a1"));  // never "always"
+    CHECK_EQ(copilot::PermissionOption(perm, {}), std::string("r1"));           // not a call we saw
+    auto shell = perm;
+    shell.title = "powershell";
+    CHECK_EQ(copilot::PermissionOption(shell, {"call_1"}), std::string("r1"));  // our call id, not our tool
+    auto noReject = copilot::Parse(
+        R"({"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"toolCall":{"toolCallId":"x","title":"view"},"options":[{"optionId":"a1","kind":"allow_once"}]}})");
+    CHECK(copilot::PermissionOption(noReject, {}).empty());  // answered as cancelled
+    const std::string reply = copilot::PermissionReply(json::Value(0), "");
+    CHECK(reply.find("\"cancelled\"") != std::string::npos);
+}
+
+TEST(CopilotSessionCarriesTheTokenInTheEnvironment) {
+    const std::string s = copilot::NewSession(2, L"C:\\work", L"C:\\app\\SQLClient.UI.exe", L"\\\\.\\pipe\\HarborfellSQL-chat-x", "secret123");
+    const json::Value v = json::Parse(s);
+    const json::Value& server = v.Get("params").Get("mcpServers").At(0);
+    CHECK_EQ(server.Get("name").AsString(), std::string("harborfell-chat"));
+    CHECK_EQ(server.Get("args").At(0).AsString(), std::string("--chat-tools"));
+    CHECK_EQ(server.Get("env").At(0).Get("value").AsString(), std::string("secret123"));
+    CHECK(json::Dump(server.Get("args")).find("secret123") == std::string::npos);
+    CHECK_EQ(v.Get("params").Get("cwd").AsString(), std::string("C:\\work"));
+}
+
+TEST(CopilotPromptCarriesContextWhenItChanges) {
+    CHECK_EQ(copilot::PromptText("ctx", "ctx", "Why is this slow?"), std::string("Why is this slow?"));
+    const std::string first = copilot::PromptText("ctx", "", "Why?");
+    CHECK(first.find("<harborfell-sql-context>\nctx\n</harborfell-sql-context>") == 0);
+    CHECK(first.size() > 4 && first.substr(first.size() - 4) == "Why?");
+}
+
+TEST(CopilotErrorsSaySignIn) {
+    bool signIn = false;
+    json::Value e = json::Parse(R"({"code":-32000,"message":"Authentication required"})");
+    copilot::DescribeError(e, signIn);
+    CHECK(signIn);
+    e = json::Parse(R"({"code":-32603,"message":"Internal error"})");
+    const std::wstring m = copilot::DescribeError(e, signIn);
+    CHECK(!signIn);
+    CHECK(m.find(L"Internal error") != std::wstring::npos);
+}
+
+namespace {
+struct FakeTools : copilot::ToolBackend {
+    std::string name, input;
+    copilot::ToolResult Call(const std::string& n, const json::Value& in) override {
+        name = n;
+        input = json::Dump(in);
+        return {"3 tables", false};
+    }
+};
+}  // namespace
+
+TEST(CopilotToolHelperRelaysEveryCall) {
+    FakeTools fake;
+    const json::Value init = json::Parse(copilot::HandleToolMessage(
+        R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}})", fake));
+    CHECK_EQ(init.Get("result").Get("serverInfo").Get("name").AsString(), std::string("harborfell-chat"));
+    CHECK(copilot::HandleToolMessage(R"({"jsonrpc":"2.0","method":"notifications/initialized"})", fake).empty());
+    const json::Value list = json::Parse(copilot::HandleToolMessage(R"({"jsonrpc":"2.0","id":2,"method":"tools/list"})", fake));
+    CHECK_EQ(list.Get("result").Get("tools").Size(), copilot::ToolNames().size());
+    const json::Value call = json::Parse(copilot::HandleToolMessage(
+        R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_objects","arguments":{"schema":"shop"}}})", fake));
+    CHECK_EQ(fake.name, std::string("list_objects"));
+    CHECK(fake.input.find("shop") != std::string::npos);
+    CHECK_EQ(call.Get("result").Get("content").At(0).Get("text").AsString(), std::string("3 tables"));
+    CHECK(!call.Get("result").Get("isError").AsBool());
 }

@@ -75,6 +75,10 @@ struct Settings {
     // branches without asking but asks before push and pull; 2 never asks. Production always asks.
     int assistantGitApproval = 0;
     bool assistantNoticeShown = false;
+    // Issue #105: 0 Claude (an API key), 1 GitHub Copilot (the user's own Copilot CLI). One at a
+    // time, never both. Copilot's first-use notice is its own: what leaves the machine differs.
+    int assistantProvider = 0;
+    bool copilotNoticeShown = false;
     // Tokens used this calendar month (the API's usage figures), so Settings can say what the
     // assistant is costing. Month is yyyymm; a new month starts the counts again.
     int usageMonth = 0;

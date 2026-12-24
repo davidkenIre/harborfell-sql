@@ -2958,3 +2958,46 @@ because ssh likewise has nothing useful to do without a target.
   host check and the remembered host. A sign-in all the way through wasn't run, because it would
   have meant trusting the test server's key in the user's own `known_hosts`, or saving the test
   password in a profile.
+## GitHub Copilot as the assistant's provider (2026-12-24, issue #105)
+
+The owner decided that the assistant has one provider at a time, chosen by the user, and never
+uses both.
+
+- **ACP, not the Copilot SDK.** The issue's research found GitHub's Copilot SDK, which drives the
+  Copilot runtime over a JSON-RPC protocol of its own and has no C++ SDK. Installing the CLI
+  (1.0.129) showed a second route: `copilot --acp`, the Agent Client Protocol, which
+  `copilot help acp` documents for editors such as Zed and JetBrains. ACP is an open standard
+  published at agentclientprotocol.com, so the app speaks that. The SDK's wire protocol is the
+  SDK's own business. Not checked: how long GitHub keeps `--acp` stable across CLI versions. The
+  app checks the protocol version at `initialize` and stops with a clear message when it
+  differs.
+- **Tools through MCP.** ACP has no way for a client to offer tools of its own, but it does let
+  the client name MCP servers for a session. The server is the app's own exe started with
+  `--chat-tools <pipe>`, which relays each call to the running app over a named pipe. The pipe
+  is shut as the issue #98 pipe is: only the user's SID, local clients only, the client checked
+  to be the same user, plus a random part in its name. Each chat has a random 128-bit token,
+  passed in the helper's environment rather than on its command line. A call is run only for a
+  chat whose question is in progress. In the app the call goes through `DispatchToolCall`, the
+  same code as Claude's tool_use blocks, so the access levels, modes, approvals and the
+  Production rule are shared code, not copied rules.
+- **Copilot's own tools are hidden, not refused.** In the first probe, without a tool list, the
+  model listed powershell, view, apply_patch, web_fetch, task, skill and more. Some built-in
+  reads run without asking the client, so answering permission requests alone would not have
+  been enough. `--available-tools` with only the app's tool names left exactly those. The
+  permission answers are a second line of defence: allow once for a call whose `tool_call`
+  update named the app's server, refuse anything else, and never "always allow".
+- **The whole tool set, checked per call.** Copilot reads tools/list once, when the session
+  opens, while Claude's list is built for each request. So Copilot gets every tool, and
+  `copilot::Offered` refuses a call the chat's current access, mode, git folder and scripts
+  wouldn't offer, with the reason. The screen test showed this on a Schema only connection:
+  Copilot tried `run_read_only_query`, was told the connection allows schema only, and said so.
+- **Context with the message.** ACP has no system prompt. The app's `SystemPrompt` goes in front
+  of a question, marked as coming from the app, only when it differs from the last one sent.
+  Unchanged, it would cost tokens on every question.
+- **History stays with Copilot.** The runtime owns the conversation. A failed or stopped turn
+  can't be taken back as it is for Claude, so the panel keeps it: what it shows is what Copilot
+  will remember. If Copilot exits, the next question opens a new session, and the panel says it
+  starts with no memory of the chat.
+- **A bug the tests caught.** The first version looped over `ToolDefinitions(...).Items()`. That
+  is a range-for over a member of a temporary, which C++20 doesn't keep alive, so the tool list
+  came out empty. It now holds the value in a local first.

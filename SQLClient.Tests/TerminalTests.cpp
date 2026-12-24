@@ -179,7 +179,9 @@ TEST(TerminalProfilesBuiltInAndCommandLines) {
     CHECK(profiles[9].name == L"Claude Code" && profiles[9].program == L"claude.exe" && !profiles[9].database);
     CHECK(profiles[9].alternatives.size() == 1 && profiles[9].alternatives[0] == L"claude.cmd");
     CHECK(profiles[10].name == L"GitHub Copilot CLI" && profiles[10].program == L"copilot.exe");
-    CHECK(profiles[10].alternatives.size() == 1 && profiles[10].alternatives[0] == L"copilot.cmd");
+    // Issue #105: and winget's per-user install, for a process started before it was on PATH.
+    CHECK(profiles[10].alternatives.size() == 2 && profiles[10].alternatives[0] == L"copilot.cmd" &&
+          profiles[10].alternatives[1] == L"C:\\Users\\u\\AppData\\Local\\GitHubCopilotCLI\\copilot.exe");
     for (const auto& p : profiles) CHECK(p.builtIn);
     // No Program Files known: no fixed path for Git Bash, so it is offered only beside git.exe.
     CHECK(BuiltInProfiles({L"C:\\Windows\\System32", L"", L""})[3].program.empty());

@@ -288,6 +288,22 @@ void App::NewSsh(const TerminalChoice& choice, sqc::term::SshTarget target, std:
                   sqc::term::StartFolder(choice.profile, git.folder, HomeFolder()));
 }
 
+// Issue #105: Copilot's sign-in is its own CLI's ("copilot login", the command ACP's
+// initialize names for it), run where the user can answer it: a terminal tab. The app never
+// sees the GitHub credential; the CLI keeps it.
+void App::CopilotSignIn() {
+    if (copilotPath.empty()) copilotPath = sqc::FindCopilot();
+    if (copilotPath.empty()) {
+        ShowMessage(L"The GitHub Copilot CLI isn't installed", L"Install it (winget install GitHub.Copilot), then sign in.");
+        return;
+    }
+    auto term = std::make_unique<Terminal>();
+    term->id = nextTerminalId_++;
+    term->name = L"copilot login";
+    FileLog::Write(L"Terminal: copilot login");
+    StartTerminal(std::move(term), sqc::term::CommandLine(copilotPath, L"login", CmdExe()), HomeFolder());
+}
+
 MenuItem App::ConnectedClientItem(const sqc::ConnectionProfile& profile) {
     const sqc::term::ClientLaunch launch = sqc::term::ConnectedClient(profile);
     std::wstring path;

@@ -190,10 +190,10 @@ void App::StartAssistantWrite(const AssistantWrite& w) {
         }
         assistantAsking = true;
         const std::wstring what = pendingLocksOnly ? L"the open transaction and the locks it holds" : L"every uncommitted change in this session";
-        Confirm(commit ? L"Claude asks to commit" : L"Claude asks to roll back", commit ? L"COMMIT" : L"ROLLBACK",
+        Confirm(std::wstring(AssistantName()) + (commit ? L" asks to commit" : L" asks to roll back"), commit ? L"COMMIT" : L"ROLLBACK",
                 commit ? L"Commit" : L"Roll back", !commit, go, L"Decline", declined);
         dialog_.monospace = true;
-        dialog_.note = (commit ? L"Makes permanent " : L"Discards ") + what + L", yours and Claude's alike." + where;
+        dialog_.note = (commit ? L"Makes permanent " : L"Discards ") + what + L", yours and " + AssistantName() + L"'s alike." + where;
         return;
     }
 
@@ -233,10 +233,11 @@ void App::StartAssistantWrite(const AssistantWrite& w) {
     }
     assistantAsking = true;
     const bool destructive = check.change == assistant::Change::Destructive;
-    const wchar_t* title = destructive                                     ? L"Claude asks to run a destructive statement"
-                           : check.change == assistant::Change::Structure  ? L"Claude asks to change the structure"
-                           : check.change == assistant::Change::Code       ? L"Claude asks to run code"
-                                                                           : L"Claude asks to change data";
+    const std::wstring title = std::wstring(AssistantName()) +
+                               (destructive                                    ? L" asks to run a destructive statement"
+                                : check.change == assistant::Change::Structure ? L" asks to change the structure"
+                                : check.change == assistant::Change::Code      ? L" asks to run code"
+                                                                               : L" asks to change data");
     Confirm(title, check.statement, L"Run", destructive, run, L"Put in editor",
             [this, id, check] {
                 assistantAsking = false;

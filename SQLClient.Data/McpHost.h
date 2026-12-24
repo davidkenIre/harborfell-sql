@@ -96,4 +96,43 @@ private:
 // The "--mcp" helper: MCP over stdin and stdout until stdin closes. Returns the exit code.
 int RunMcpHelper();
 
+// --- The assistant's tools for GitHub Copilot (issue #105; the design is in Core's Copilot.h) --
+
+// The app's pipe for the "--chat-tools" helper Copilot starts. One for the whole app; each chat
+// has its own random token, which its helper sends with every call, so a call is always for one
+// chat and a call with no live chat's token is refused. The pipe is shut as McpHost's is (only
+// this user's SID, local clients only, the client checked to run as this user), and its name
+// carries a random part as well, so it can't be guessed ahead of time.
+// A call waits, on its own thread, until the app answers it: that may take minutes when the
+// user is asked to approve a change.
+class ChatToolPipe {
+public:
+    struct Call {
+        uint64_t id = 0;
+        std::string token, tool;
+        json::Value input;
+    };
+    explicit ChatToolPipe(std::function<void()> notify);
+    ~ChatToolPipe();
+    ChatToolPipe(const ChatToolPipe&) = delete;
+    ChatToolPipe& operator=(const ChatToolPipe&) = delete;
+
+    const std::wstring& Name() const { return name_; }
+    void Take(std::vector<Call>& calls);
+    void Answer(uint64_t id, std::string text, bool error);
+
+private:
+    struct State;
+    std::shared_ptr<State> state_;
+    std::wstring name_;
+    std::thread accept_;
+};
+
+// A new random token for a chat: 32 hex digits.
+std::string NewChatToken();
+
+// The "--chat-tools <pipe>" helper: MCP over stdin and stdout, every tools/call relayed to the
+// app with the token from the environment (copilot::kTokenVariable). Returns the exit code.
+int RunChatToolsHelper(const std::wstring& pipe);
+
 }  // namespace sqc

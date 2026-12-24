@@ -24,6 +24,7 @@ add_executable(SQLClient.UI WIN32
     AppVersion.cpp AppVersion.h
     AssistantGit.cpp
     AssistantPanel.cpp
+    CopilotChat.cpp
     CodeTabs.cpp
     ConnectionsPage.cpp
     ConnectionsPanel.cpp

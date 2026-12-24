@@ -33,6 +33,9 @@ std::vector<Profile> BuiltInProfiles(const KnownFolders& folders) {
     claude.alternatives = {L"claude.cmd"};
     Profile copilot = make(L"GitHub Copilot CLI", L"copilot.exe", L"", false);
     copilot.alternatives = {L"copilot.cmd"};
+    // Issue #105: winget's (and GitHub's MSI's) per-user folder, as the assistant finds it, for
+    // a process whose PATH predates the install.
+    if (!folders.localAppData.empty()) copilot.alternatives.push_back(folders.localAppData + L"\\GitHubCopilotCLI\\copilot.exe");
     // Issue #113: Windows' OpenSSH, in System32 whatever PATH says, as the tunnel finds it; an
     // ssh.exe on PATH (Git's) if the Windows feature isn't installed. The menu gives it a host.
     Profile ssh = make(L"SSH", sys.empty() ? L"" : sys + L"\\OpenSSH\\ssh.exe", L"", false);

@@ -236,7 +236,7 @@ tree, lists every open connection:
 | Ctrl+K | Search tables, views, routines and columns |
 | Ctrl+F / Ctrl+H | Find / find and replace in the tab |
 | F3 / Shift+F3 | Next / previous match |
-| Ctrl+Shift+A | Show or hide the Claude assistant (once an API key is set) |
+| Ctrl+Shift+A | Show or hide the assistant (once Claude or GitHub Copilot is set up) |
 | Ctrl+Shift+G | Show or hide the Source control panel |
 | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+W | New / open / save / close tab |
 | Middle-click a tab, or click its close button | Close that tab, without switching to it first |
@@ -1078,6 +1078,31 @@ What tools may return is set **per connection**, on the Connections page:
 A notice explains this the first time you open the panel. The app's log records
 each request's model, token counts and duration, never the key and never any
 prompt or reply text.
+
+**GitHub Copilot instead of Claude** (issue #105). The assistant can use GitHub
+Copilot, with your own GitHub account and Copilot plan, in place of Claude. It is
+one or the other, never both: choose under Settings → Assistant → Provider.
+
+- **Setup.** Install the GitHub Copilot CLI (`winget install GitHub.Copilot`) and
+  sign in (`copilot login`, or **Sign in…** in Settings, which runs it in a
+  terminal tab). The app uses the CLI you installed, found in winget's per-user
+  folder or on PATH, and keeps no GitHub credential of its own: the CLI holds your
+  sign-in. To sign out, run `/logout` in Copilot CLI.
+- **The same panel, tools and rules.** The chat, the per-connection access levels,
+  the modes, change requests, the approvals and "never changes Production" are
+  the same as with Claude. Copilot asks for the app's tools, and the app checks
+  and runs each one exactly as it does for Claude. Copilot's own tools (its shell,
+  file reads and edits, web fetch, sub-agents) are switched off when the app
+  starts it, and it runs in an empty folder of the app's.
+- **What differs.** Copilot chooses the model by your account's settings, and
+  each question uses requests from your Copilot plan (github.com/settings/copilot),
+  so Settings shows no model, effort or token figures for it. Copilot remembers
+  the conversation itself: a stopped question stays in the chat, rather than
+  going back into the box as it does with Claude. Copilot keeps its own record of
+  each chat in the `.copilot` folder in your user folder.
+- **When something is wrong.** Not signed in: the panel says so and offers
+  **Sign in to Copilot**. No Copilot on the account, or its limit reached:
+  Copilot's own message is shown. Switching provider closes the open chats.
 
 ### Other AI agents (MCP)
 

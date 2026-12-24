@@ -12,6 +12,7 @@
 #include <thread>
 
 #include "App.h"
+#include "Copilot.h"
 #include "FileLog.h"
 #include "ShellOps.h"
 #include "Text.h"
@@ -33,6 +34,8 @@ constexpr float kBlockGap = 8;  // between blocks of one entry
 constexpr float kActionGap = 10;    // an error's message to its button (issue #62)
 constexpr float kActionHeight = 30;
 constexpr float kCodeHeader = 30;
+// An error entry's action that runs "copilot login" rather than opening a URL (issue #105).
+constexpr wchar_t kCopilotSignIn[] = L"harborfell:copilot-login";
 
 Id InputId(const Document& doc) { return MakeId("chat.input", reinterpret_cast<uintptr_t>(&doc)); }
 
@@ -339,8 +342,9 @@ void InsertIntoEditor(App& app, Document& doc, const std::wstring& code, bool re
 void PaintAssistantPanel(App& app, Document& doc, const Rect& r) {
     Ui& ui = app.ui;
     const Theme& t = app.theme;
-    if (!doc.chat) doc.chat = std::make_unique<Chat>();
+    if (!doc.chat) doc.chat = app.MakeChat();
     Chat& c = *doc.chat;
+    const std::wstring who = app.AssistantName();  // Claude or Copilot (issue #105)
 
     ui.FillRound(r, 6, t.card);
     ui.StrokeRound(Inflate(r, -0.5f, -0.5f), 6, t.cardStroke);
@@ -386,11 +390,11 @@ void PaintAssistantPanel(App& app, Document& doc, const Rect& r) {
             ui.Text(level, chip, Font::Caption, t.textSecondary, DWRITE_TEXT_ALIGNMENT_CENTER);
             const Id chipId = MakeId("chat.level");
             if (ui.Hovered(chipId, chip))
-                ui.Tooltip(!connected ? L"Claude can't see any schema until you connect"
+                ui.Tooltip(!connected ? who + L" can't see any schema until you connect"
                            : full ? std::wstring(assistant::ModeDescription(mode)) + L". Click to change, or Shift+Tab in the chat box."
-                           : access == assistant::Access::SchemaOnly ? L"Claude can read names, columns, DDL and plans - no row data"
-                           : access == assistant::Access::SchemaAndData ? L"Claude can also run read-only queries (up to 50 rows)"
-                                                                         : L"The assistant is off for this connection");
+                           : access == assistant::Access::SchemaOnly ? who + L" can read names, columns, DDL and plans - no row data"
+                           : access == assistant::Access::SchemaAndData ? who + L" can also run read-only queries (up to 50 rows)"
+                                                                         : std::wstring(L"The assistant is off for this connection"));
             if (full && ui.Hovered(chipId, chip) && ui.in.leftReleased) {
                 std::vector<MenuItem> items;
                 for (int m = 0; m <= 3; ++m) {
@@ -402,7 +406,9 @@ void PaintAssistantPanel(App& app, Document& doc, const Rect& r) {
             }
         }
     }
-    std::wstring sub = assistant::ModelName(app.settings.assistantModel);
+    // Copilot picks its model by the account's settings (Auto by default), so the footer names
+    // the provider rather than a model the app didn't choose.
+    std::wstring sub = c.copilot ? std::wstring(L"GitHub Copilot") : std::wstring(assistant::ModelName(app.settings.assistantModel));
     if (c.usage.Total() > 0) sub += L"  \u00B7  " + TokenCount(c.usage.Total()) + L" tokens in this chat";
     const float subW = std::min(ui.Measure(sub, Font::Caption) + 2, std::max(0.0f, footer.right - footerX));
     ui.Text(sub, D2D1::RectF(footerX, footer.top + 1, footerX + subW, footer.bottom + 1), Font::Caption, t.textSecondary);
@@ -434,9 +440,11 @@ void PaintAssistantPanel(App& app, Document& doc, const Rect& r) {
         ui.Glyph(L'\uE8D8', MakeRect(area.left, area.top, RectWidth(area), 48), t.textSecondary, Font::IconLarge);
         ui.Text(L"The assistant is off for this connection", D2D1::RectF(area.left, area.top + 60, area.right, area.top + 84),
                 Font::BodyStrong, t.text, DWRITE_TEXT_ALIGNMENT_CENTER);
-        const wchar_t* why = app.current.environment == sqc::Environment::Production
-                                 ? L"Production connections start with it off, so nothing about them is sent to Anthropic until you choose to. You can allow schema only, or schema and data, in the connection's settings."
-                                 : L"You can allow schema only, or schema and data, in the connection's settings.";
+        const std::wstring why = app.current.environment == sqc::Environment::Production
+                                     ? std::wstring(L"Production connections start with it off, so nothing about them is sent to ") +
+                                           (c.copilot ? L"GitHub" : L"Anthropic") +
+                                           L" until you choose to. You can allow schema only, or schema and data, in the connection's settings."
+                                     : std::wstring(L"You can allow schema only, or schema and data, in the connection's settings.");
         const float h = ui.MeasureHeight(why, Font::CaptionWrap, RectWidth(area));
         ui.Text(why, D2D1::RectF(area.left, area.top + 90, area.right, area.top + 90 + h), Font::CaptionWrap, t.textSecondary,
                 DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
@@ -476,15 +484,16 @@ void PaintAssistantPanel(App& app, Document& doc, const Rect& r) {
             app.SetAssistantMode(static_cast<assistant::Mode>((static_cast<int>(app.AssistantMode()) + 1) % 4));
         }
     }
-    ui.TextBox(inputId, inputR, c.input, c.inputState,
-               c.busy ? L"Claude is answering\u2026" : !c.attachment.empty() ? L"Ask about this SQL (Enter to send)" : L"Ask about your schema or SQL (Enter)",
-               0, false, true);
+    const std::wstring placeholder = c.busy                  ? who + L" is answering\u2026"
+                                     : !c.attachment.empty() ? std::wstring(L"Ask about this SQL (Enter to send)")
+                                                             : std::wstring(L"Ask about your schema or SQL (Enter)");
+    ui.TextBox(inputId, inputR, c.input, c.inputState, placeholder, 0, false, true);
     if (ui.IsFocused(inputId) && !c.busy &&
         std::find(ui.in.keys.begin(), ui.in.keys.end(), static_cast<UINT>(VK_RETURN)) != ui.in.keys.end())
         app.Defer([&app, &doc] { app.SendChat(doc); });
     if (c.busy) {
         if (ui.Button(MakeId("chat.stop"), sendR, L"", L'\uE71A', ButtonStyle::Standard))
-            app.StopChat(doc, L"Stopped. Your question is back in the box.");
+            app.StopChat(doc, c.copilot ? L"Stopped." : L"Stopped. Your question is back in the box.");
         if (ui.Hovered(MakeId("chat.stop"), sendR)) ui.Tooltip(L"Stop");
     } else {
         const bool can = !Trimmed(c.input).empty() || !c.attachment.empty();
@@ -496,13 +505,13 @@ void PaintAssistantPanel(App& app, Document& doc, const Rect& r) {
     const Rect body = D2D1::RectF(r.left + 4, r.top + 44, r.right - 4, bottom - 4);
     const float x0 = body.left + 10, width = RectWidth(body) - 10 - 16;
     if (c.entries.empty()) {
-        const wchar_t* hint = !connected
-            ? L"Ask Claude about SQL. Connect to a database and it can look at your schema too."
+        const std::wstring hint = !connected
+            ? L"Ask " + who + L" about SQL. Connect to a database and it can look at your schema too."
             : access == assistant::Access::Full && app.AssistantMode() != assistant::Mode::ReadOnly
-                ? L"Ask Claude to query, change data or create objects. What it may run without asking depends on the mode below; everything it runs is listed here and in History."
+                ? L"Ask " + who + L" to query, change data or create objects. What it may run without asking depends on the mode below; everything it runs is listed here and in History."
             : access >= assistant::Access::SchemaAndData
-                ? L"Ask about your schema, a query or an error. Claude can read the schema and run read-only queries; every look it takes is listed here."
-                : L"Ask about your schema, a query or an error. Claude can read the schema (not row data); every look it takes is listed here.";
+                ? L"Ask about your schema, a query or an error. " + who + L" can read the schema and run read-only queries; every look it takes is listed here."
+                : L"Ask about your schema, a query or an error. " + who + L" can read the schema (not row data); every look it takes is listed here.";
         const float h = ui.MeasureHeight(hint, Font::CaptionWrap, width);
         ui.Text(hint, D2D1::RectF(x0, body.top + 12, x0 + width, body.top + 12 + h), Font::CaptionWrap, t.textSecondary,
                 DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
@@ -561,7 +570,7 @@ void PaintAssistantPanel(App& app, Document& doc, const Rect& r) {
                     ui.Glyph(e.expanded ? L'\uE70D' : L'\uE76C', MakeRect(line.left + 4, top, 16, 28), t.textSecondary, Font::IconSmall);
                 ui.Text(e.text, D2D1::RectF(line.left + 24, top, line.right - 4, line.bottom), Font::Caption,
                         e.detail.rfind(L"The app could not", 0) == 0 ? t.danger : t.textSecondary);
-                if (hov && !e.streaming) ui.Tooltip(e.expanded ? L"Hide what was sent to Claude" : L"Show exactly what was sent to Claude");
+                if (hov && !e.streaming) ui.Tooltip((e.expanded ? L"Hide what was sent to " : L"Show exactly what was sent to ") + who);
                 if (clicked && !e.streaming) e.expanded = !e.expanded;
                 textColor = t.textSecondary;
                 break;
@@ -576,9 +585,14 @@ void PaintAssistantPanel(App& app, Document& doc, const Rect& r) {
                 if (!e.actionLabel.empty()) {
                     const float bw = ui.ButtonWidth(e.actionLabel, L'\uE8A7');
                     const Rect br = MakeRect(er.left + 26, er.bottom - kActionHeight, bw, kActionHeight);
-                    if (ui.Button(MakeId("chat.erroraction", i), br, e.actionLabel, L'\uE8A7', ButtonStyle::Standard))
-                        shell::Open(app.Hwnd(), e.actionUrl);
-                    if (ui.Hovered(MakeId("chat.erroraction", i), br)) ui.Tooltip(e.actionUrl);
+                    // Issue #105: Copilot's sign-in is a command, not a web page: it opens in a terminal tab.
+                    const bool signIn = e.actionUrl == kCopilotSignIn;
+                    if (ui.Button(MakeId("chat.erroraction", i), br, e.actionLabel, signIn ? L'\uE756' : L'\uE8A7', ButtonStyle::Standard)) {
+                        if (signIn) app.Defer([&app] { app.CopilotSignIn(); });
+                        else shell::Open(app.Hwnd(), e.actionUrl);
+                    }
+                    if (ui.Hovered(MakeId("chat.erroraction", i), br))
+                        ui.Tooltip(signIn ? std::wstring(L"Runs copilot login in a terminal tab") : e.actionUrl);
                 }
                 break;
         }
@@ -661,9 +675,14 @@ sqc::assistant::Access App::AssistantAccess() const {
 }
 
 void App::ToggleAssistant() {
-    if (!assistantKey) {
+    if (!AssistantAvailable()) {
         Navigate(Page::Settings);
-        ShowMessage(L"Set up the assistant", L"Paste an Anthropic API key under Assistant in Settings to use Claude in the SQL editor.");
+        if (UsingCopilot())
+            ShowMessage(L"Install the GitHub Copilot CLI",
+                        L"The assistant is set to use GitHub Copilot, and its command-line tool isn't installed. Install it "
+                        L"(winget install GitHub.Copilot), sign in, then press Look again under Assistant in Settings.");
+        else
+            ShowMessage(L"Set up the assistant", L"Paste an Anthropic API key under Assistant in Settings to use Claude in the SQL editor.");
         return;
     }
     if (settings.dockVisible && settings.dockTab == Settings::DockTab::Assistant && page == Page::Editor) {
@@ -677,22 +696,32 @@ void App::ToggleAssistant() {
 }
 
 void App::ShowAssistant(bool focusInput) {
-    if (!assistantKey) return;
-    if (!settings.assistantNoticeShown) {
+    if (!AssistantAvailable()) return;
+    const bool copilot = UsingCopilot();
+    if (!(copilot ? settings.copilotNoticeShown : settings.assistantNoticeShown)) {
         // Once, before anything is sent (issue #15): what leaves the machine, and who decides.
+        // Once per provider (issue #105): Copilot sends to a different company, under a
+        // different account, and keeps its own record of the chat.
+        const std::wstring who = AssistantName();
+        const std::wstring where =
+            copilot ? L"The assistant sends your questions, any SQL you attach, and what its tools read, to GitHub Copilot, "
+                      L"using the GitHub account you signed in with in the Copilot CLI. Each question uses requests from that "
+                      L"account's Copilot plan. Copilot keeps its own record of each chat on this computer, in the .copilot "
+                      L"folder in your user folder.\n\n"
+                    : L"The assistant sends your questions, and any SQL you attach, to Anthropic's Claude API using your API key.\n\n";
         Confirm(L"Before you use the assistant",
-                L"The assistant sends your questions, and any SQL you attach, to Anthropic's Claude API using your API key.\n\n"
-                L"What Claude may read from a database is set for each connection:\n"
+                where +
+                L"What " + who + L" may read from a database is set for each connection:\n"
                 L"\u2022  Off: nothing; the panel is disabled.\n"
                 L"\u2022  Schema only: names, columns, indexes, DDL and query plans. No row data.\n"
                 L"\u2022  Schema and data: also the results of read-only queries it runs, up to 50 rows each.\n"
                 L"\u2022  Full access: it may also change the database, as far as the chat's mode allows. Risky "
                 L"statements and every commit always ask you first.\n\n"
                 L"New Development and Test connections start at Schema only; Production connections start at Off."
-                L" Change it in each connection's settings. Every look Claude takes is listed in the "
-                L"chat, with exactly what was sent.\n\nBelow Full access, nothing Claude writes runs until you press Execute.",
-                L"Continue", false, [this, focusInput] {
-                    settings.assistantNoticeShown = true;
+                L" Change it in each connection's settings. Every look " + who + L" takes is listed in the "
+                L"chat, with exactly what was sent.\n\nBelow Full access, nothing " + who + L" writes runs until you press Execute.",
+                L"Continue", false, [this, focusInput, copilot] {
+                    (copilot ? settings.copilotNoticeShown : settings.assistantNoticeShown) = true;
                     SaveSettings();
                     ShowAssistant(focusInput);
                 });
@@ -703,7 +732,7 @@ void App::ShowAssistant(bool focusInput) {
     SaveSettings();
     Navigate(Page::Editor);
     if (Document* d = ActiveDoc()) {
-        if (!d->chat) d->chat = std::make_unique<Chat>();
+        if (!d->chat) d->chat = MakeChat();
         if (focusInput) ui.ClaimFocus(InputId(*d));
     }
     Invalidate();
@@ -711,18 +740,18 @@ void App::ShowAssistant(bool focusInput) {
 
 void App::AskAssistant(std::wstring text, std::wstring attachment, bool send) {
     Document* d = ActiveDoc();
-    if (!d || !assistantKey) return;
-    if (!d->chat) d->chat = std::make_unique<Chat>();
+    if (!d || !AssistantAvailable()) return;
+    if (!d->chat) d->chat = MakeChat();
     Chat& c = *d->chat;
     if (c.busy) {
-        ShowMessage(L"Claude is still answering", L"Wait for the answer, or press Stop in the assistant panel, then ask again.");
+        ShowMessage(std::wstring(AssistantName()) + L" is still answering", L"Wait for the answer, or press Stop in the assistant panel, then ask again.");
         return;
     }
     c.input = std::move(text);
     c.inputState.caret = c.inputState.anchor = c.input.size();
     c.attachment = std::move(attachment);
     ShowAssistant(true);
-    if (send && settings.assistantNoticeShown && !(Connected() && AssistantAccess() == assistant::Access::Off)) SendChat(*d);
+    if (send && (UsingCopilot() ? settings.copilotNoticeShown : settings.assistantNoticeShown) && !(Connected() && AssistantAccess() == assistant::Access::Off)) SendChat(*d);
 }
 
 void App::SendChat(Document& doc) {
@@ -732,7 +761,13 @@ void App::SendChat(Document& doc) {
     std::wstring text = Trimmed(c.input);
     if (text.empty() && c.attachment.empty()) return;
     if (Connected() && AssistantAccess() == assistant::Access::Off) return;
-    if (!sqc::HasApiKey()) {
+    if (c.copilot) {
+        if (copilotPath.empty()) copilotPath = sqc::FindCopilot();
+        if (copilotPath.empty()) {
+            ShowMessage(L"The GitHub Copilot CLI isn't installed", L"Install it (winget install GitHub.Copilot) and sign in, or choose Claude under Assistant in Settings.");
+            return;
+        }
+    } else if (!sqc::HasApiKey()) {
         assistantKey = false;
         ShowMessage(L"No API key", L"The assistant's API key has been removed. Add one in Settings \u2192 Assistant.");
         return;
@@ -750,18 +785,18 @@ void App::SendChat(Document& doc) {
     user.text = text;
     user.detail = c.attachment;
     c.entries.push_back(std::move(user));
-    c.messages.Push(TextMessage("user", Narrow(content)));
+    if (!c.copilot) c.messages.Push(TextMessage("user", Narrow(content)));
     c.input.clear();
     c.inputState = {};
     c.attachment.clear();
     c.toolCalls = 0;
     c.follow = true;
     c.busy = true;
-    StartRound(doc);
+    if (c.copilot) StartCopilotTurn(doc, Narrow(content));
+    else StartRound(doc);
 }
 
-void App::StartRound(Document& doc) {
-    Chat& c = *doc.chat;
+assistant::Context App::AssistantContext() const {
     assistant::Context ctx;
     ctx.connected = Connected();
     if (ctx.connected) {
@@ -780,6 +815,12 @@ void App::StartRound(Document& doc) {
         ctx.scripts = ChangeScriptsReady();
         ctx.changeRequest = Narrow(changeRequest.id);
     }
+    return ctx;
+}
+
+void App::StartRound(Document& doc) {
+    Chat& c = *doc.chat;
+    const assistant::Context ctx = AssistantContext();
     assistant::RequestSettings rs;
     rs.model = assistant::ModelId(settings.assistantModel);
     rs.effort = assistant::EffortId(settings.assistantEffort);
@@ -804,8 +845,29 @@ void App::StartRound(Document& doc) {
 
 void App::OnAssistantEvents() {
     assistantPending_->store(false);
+    OnChatToolCalls();  // issue #105: Copilot's tool calls, from its helper
     for (size_t i = 0; i < docs.size(); ++i) {
         Document& d = *docs[i];
+        if (d.chat && d.chat->agent) {
+            // Copilot (issue #105): its lines, in order; then, if it has exited, the end of it.
+            std::vector<std::string> lines;
+            std::wstring exit;
+            const bool ended = d.chat->agent->Take(lines, exit);
+            for (const auto& line : lines) {
+                if (!d.chat || !d.chat->agent) break;  // a line ended the session
+                OnCopilotLine(d, line);
+            }
+            if (ended && d.chat && d.chat->agent) {
+                FileLog::Write(L"Copilot: exited, %s", exit.c_str());
+                Chat& c = *d.chat;
+                c.agent.reset();
+                c.session.clear();
+                c.lastContext.clear();
+                c.initId = c.newId = 0;
+                if (c.busy) FailTurn(d, L"GitHub Copilot stopped unexpectedly (" + exit + L"). Ask again to start a new session.", true);
+            }
+            continue;
+        }
         if (!d.chat || !d.chat->request) continue;
         Chat& c = *d.chat;
         std::vector<sqc::ClaudeRequest::Event> events;
@@ -881,36 +943,7 @@ void App::FinishRound(Document& doc, const sqc::ClaudeRequest::Outcome& o) {
 
     const auto calls = stop == "tool_use" ? assistant::ToolCalls(c.reply.content) : std::vector<assistant::ToolCall>{};
     if (!calls.empty()) {
-        const assistant::Access access = AssistantAccess();
-        for (const auto& call : calls) {
-            ChatEntry te;
-            te.kind = ChatEntry::Kind::Tool;
-            te.text = L"Running " + Widen(call.name) + L"\u2026";
-            te.streaming = true;
-            c.entries.push_back(std::move(te));
-            Chat::PendingTool p{nextToolCall_++, call.id, static_cast<int>(c.entries.size()) - 1, false, {}};
-            auto answerNow = [&](const std::string& why, const std::wstring& summary) {
-                p.done = true;
-                p.result = ToolResultBlock(call.id, why, true);
-                c.entries.back().streaming = false;
-                c.entries.back().text = summary;
-                c.entries.back().detail = Widen(why);
-            };
-            if (++c.toolCalls > kMaxToolCalls)
-                answerNow("The app's limit of " + std::to_string(kMaxToolCalls) +
-                              " tool calls for one question is reached. Answer with what you have, and say what you could not check.",
-                          L"Skipped " + Widen(call.name) + L": the tool-call limit for one question");
-            else if (assistant::GroupOf(call.name) == assistant::ToolGroup::DatabaseWrite ||
-                     assistant::GroupOf(call.name) == assistant::ToolGroup::ChangeScripts)
-                QueueAssistantWrite(p.id, call);  // issue #69: one at a time, maybe after a dialog
-            else if (assistant::GroupOf(call.name) != assistant::ToolGroup::Database)
-                RunAssistantGitTool(p.id, call, access);  // answers later, through AnswerTool
-            else if (!Connected() || !session_)
-                answerNow("Not connected to a database.", L"Skipped " + Widen(call.name) + L": not connected");
-            else
-                session_->AssistantTool(p.id, call, access);
-            c.pending.push_back(std::move(p));
-        }
+        for (const auto& call : calls) DispatchToolCall(doc, call, 0);
         ContinueAfterTools(doc);
         return;
     }
@@ -921,6 +954,44 @@ void App::FinishRound(Document& doc, const sqc::ClaudeRequest::Outcome& o) {
         c.entries.push_back(std::move(n));
     }
     c.busy = false;
+}
+
+void App::DispatchToolCall(Document& doc, const assistant::ToolCall& call, uint64_t bridge) {
+    Chat& c = *doc.chat;
+    const assistant::Access access = AssistantAccess();
+    ChatEntry te;
+    te.kind = ChatEntry::Kind::Tool;
+    te.text = L"Running " + Widen(call.name) + L"\u2026";
+    te.streaming = true;
+    c.entries.push_back(std::move(te));
+    Chat::PendingTool p{nextToolCall_++, call.id, static_cast<int>(c.entries.size()) - 1, false, {}, bridge};
+    auto answerNow = [&](const std::string& why, const std::wstring& summary) {
+        p.done = true;
+        p.result = ToolResultBlock(call.id, why, true);
+        c.entries.back().streaming = false;
+        c.entries.back().text = summary;
+        c.entries.back().detail = Widen(why);
+        if (bridge) ChatTools().Answer(bridge, why, true);
+    };
+    std::string why;
+    if (++c.toolCalls > kMaxToolCalls)
+        answerNow("The app's limit of " + std::to_string(kMaxToolCalls) +
+                      " tool calls for one question is reached. Answer with what you have, and say what you could not check.",
+                  L"Skipped " + Widen(call.name) + L": the tool-call limit for one question");
+    else if (bridge && !sqc::copilot::Offered(call.name, AssistantContext(), why))
+        // Copilot was given every tool when its session opened (Copilot.h); Claude is offered
+        // only these, per request, so this is the same rule applied at the call.
+        answerNow(why, L"Skipped " + Widen(call.name) + L": not available here");
+    else if (assistant::GroupOf(call.name) == assistant::ToolGroup::DatabaseWrite ||
+             assistant::GroupOf(call.name) == assistant::ToolGroup::ChangeScripts)
+        QueueAssistantWrite(p.id, call);  // issue #69: one at a time, maybe after a dialog
+    else if (assistant::GroupOf(call.name) != assistant::ToolGroup::Database)
+        RunAssistantGitTool(p.id, call, access);  // answers later, through AnswerTool
+    else if (!Connected() || !session_)
+        answerNow("Not connected to a database.", L"Skipped " + Widen(call.name) + L": not connected");
+    else
+        session_->AssistantTool(p.id, call, access);
+    if (!(bridge && p.done)) c.pending.push_back(std::move(p));  // a Copilot call answered at once waits for nothing
 }
 
 void App::OnToolResult(const sqc::SessionEvent& e) { AnswerTool(e.run, e.message, e.summary, e.error); }
@@ -937,7 +1008,8 @@ void App::AnswerTool(uint64_t id, const std::string& message, const std::string&
     for (auto& d : docs) {
         if (!d->chat) continue;
         Chat& c = *d->chat;
-        for (auto& p : c.pending) {
+        for (size_t k = 0; k < c.pending.size(); ++k) {
+            auto& p = c.pending[k];
             if (p.id != id || p.done) continue;
             p.done = true;
             p.result = ToolResultBlock(p.toolUseId, message, error);
@@ -948,6 +1020,14 @@ void App::AnswerTool(uint64_t id, const std::string& message, const std::string&
                 entry.detail = Widen(message);
             }
             Invalidate();
+            if (p.bridge) {
+                // Copilot (issue #105): each call is answered on its own, through its helper;
+                // Copilot carries on by itself.
+                ChatTools().Answer(p.bridge, message.empty() ? std::string("(empty)") : message, error);
+                c.pending.erase(c.pending.begin() + static_cast<std::ptrdiff_t>(k));
+                if (c.pending.empty() && c.busy) CopilotThinking(c);
+                return;
+            }
             ContinueAfterTools(*d);
             return;
         }
@@ -973,6 +1053,31 @@ void App::ContinueAfterTools(Document& doc) {
 
 void App::FailTurn(Document& doc, std::wstring message, bool error, assistant::ErrorAction action) {
     Chat& c = *doc.chat;
+    if (c.copilot) {
+        // Copilot remembers the turn whatever happened to it, so nothing is taken back: the
+        // panel keeps showing what Copilot will remember. Calls still waiting are told why.
+        for (const auto& p : c.pending)
+            if (p.bridge && !p.done) ChatTools().Answer(p.bridge, "The user stopped this question, so the tool didn't run.", true);
+        for (const auto& p : c.pending)
+            if (p.entry >= 0 && p.entry < static_cast<int>(c.entries.size()) && c.entries[p.entry].streaming) {
+                c.entries[p.entry].streaming = false;
+                c.entries[p.entry].text = L"Stopped";
+            }
+        c.pending.clear();
+        EndCopilotReply(c);
+        c.busy = false;
+        c.promptId = 0;  // its answer, when it comes, belongs to nothing
+        ChatEntry n;
+        n.kind = error ? ChatEntry::Kind::Error : ChatEntry::Kind::Notice;
+        n.text = std::move(message);
+        n.actionLabel = std::move(action.label);
+        n.actionUrl = std::move(action.url);
+        c.entries.push_back(std::move(n));
+        c.follow = true;
+        UpdateTimers();
+        Invalidate();
+        return;
+    }
     c.request.reset();  // cancels a reply still streaming
     c.pending.clear();  // late tool results find nothing waiting
     c.busy = false;
@@ -998,6 +1103,8 @@ void App::FailTurn(Document& doc, std::wstring message, bool error, assistant::E
 void App::StopChat(Document& doc, const std::wstring& why) {
     if (!doc.chat || !doc.chat->busy) return;
     CancelAssistantWrites();  // issue #69: a statement Claude started stops with the turn
+    Chat& c = *doc.chat;
+    if (c.copilot && c.agent && !c.session.empty()) c.agent->Send(sqc::copilot::Cancel(c.session));
     FailTurn(doc, why, false);
 }
 
@@ -1006,7 +1113,7 @@ void App::NewChat(Document& doc) {
         doc.chat->request.reset();
         CancelAssistantWrites();  // issue #69: nothing queued for the old chat runs
     }
-    doc.chat = std::make_unique<Chat>();
+    doc.chat = MakeChat();  // a Copilot chat's process ends with the old one
     ui.ClaimFocus(InputId(doc));
     Invalidate();
 }

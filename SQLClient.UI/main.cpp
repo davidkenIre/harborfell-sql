@@ -48,8 +48,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         int argc = 0;
         wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
         const bool helper = argv && argc >= 2 && _wcsicmp(argv[1], L"--mcp") == 0;
+        // Issue #105: the same kind of relay for GitHub Copilot, which starts it with the
+        // chat-tools pipe's name; the chat's token comes in its environment.
+        const std::wstring chatPipe = argv && argc >= 3 && _wcsicmp(argv[1], L"--chat-tools") == 0 ? argv[2] : L"";
         LocalFree(argv);
         if (helper) return sqc::RunMcpHelper();
+        if (!chatPipe.empty()) return sqc::RunChatToolsHelper(chatPipe);
     }
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return 1;
 

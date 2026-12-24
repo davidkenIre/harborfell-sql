@@ -219,7 +219,7 @@ void App::ConfirmAssistantGitWrite(uint64_t id, const assistant::ToolCall& call,
             approve();
             return;
         }
-        Confirm(L"Claude asks to commit", body, L"Commit", false, approve,
+        Confirm(std::wstring(AssistantName()) + L" asks to commit", body, L"Commit", false, approve,
                 L"Edit first",
                 // Into the panel's commit box, with just these files ticked, for the user to
                 // finish. The message must survive there: it is the reason for this button.
@@ -244,8 +244,8 @@ void App::ConfirmAssistantGitWrite(uint64_t id, const assistant::ToolCall& call,
     if (name == "git_push") {
         const bool publish = git.info.upstream.empty();
         const std::wstring body =
-            publish ? L"Claude asks to publish " + branch + L" to origin. It tracks no remote branch yet." + where
-                    : L"Claude asks to push " + branch + L" to " + git.info.upstream + L": " + std::to_wstring(git.info.ahead) +
+            publish ? std::wstring(AssistantName()) + L" asks to publish " + branch + L" to origin. It tracks no remote branch yet." + where
+                    : std::wstring(AssistantName()) + L" asks to push " + branch + L" to " + git.info.upstream + L": " + std::to_wstring(git.info.ahead) +
                           (git.info.ahead == 1 ? L" commit." : L" commits.") + where;
         auto approve = [run, folder, publish] {
                     run(L"Pushing\u2026", [folder, publish]() -> std::pair<git::Result, std::string> { return {git::Push(folder, publish), ""}; },
@@ -261,8 +261,8 @@ void App::ConfirmAssistantGitWrite(uint64_t id, const assistant::ToolCall& call,
 
     if (name == "git_pull") {
         const std::wstring body = git.info.upstream.empty()
-                                      ? L"Claude asks to pull " + branch + L", which tracks no remote branch, so this will fail." + where
-                                      : L"Claude asks to pull " + branch + L" from " + git.info.upstream +
+                                      ? std::wstring(AssistantName()) + L" asks to pull " + branch + L", which tracks no remote branch, so this will fail." + where
+                                      : std::wstring(AssistantName()) + L" asks to pull " + branch + L" from " + git.info.upstream +
                                             L", fast-forward only. Open tabs of changed files are reloaded." + where;
         auto approve = [run, folder] {
                     run(L"Pulling\u2026", [folder]() -> std::pair<git::Result, std::string> { return {git::Pull(folder), ""}; },
@@ -280,8 +280,8 @@ void App::ConfirmAssistantGitWrite(uint64_t id, const assistant::ToolCall& call,
         const std::wstring target(sqc::TrimView(Widen(Arg(call, "name"))));
         const bool create = name == "git_create_branch";
         const bool remote = !create && std::find(git.branches.remote.begin(), git.branches.remote.end(), target) != git.branches.remote.end();
-        const std::wstring body = create ? L"Claude asks to create the branch " + target + L" from " + branch + L" and switch to it." + where
-                                         : L"Claude asks to switch from " + branch + L" to " + target +
+        const std::wstring body = create ? std::wstring(AssistantName()) + L" asks to create the branch " + target + L" from " + branch + L" and switch to it." + where
+                                         : std::wstring(AssistantName()) + L" asks to switch from " + branch + L" to " + target +
                                                (remote ? L" (a local branch tracking it is created)" : L"") +
                                                L". Open tabs of files that differ are reloaded." + where;
         auto approve = [run, folder, target, create, remote] {

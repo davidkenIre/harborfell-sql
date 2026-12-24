@@ -156,6 +156,7 @@ int App::Run(HINSTANCE instance, int show) {
     for (const std::string& w : sqc::debug::SplitLines(Narrow(settings.watches)))  // issue #52
         if (!w.empty()) watches_.push_back(w);
     assistantKey = sqc::HasApiKey();
+    copilotPath = sqc::FindCopilot();  // issue #105
     autocommit = settings.autocommit;
     navWidth_ = settings.navExpanded ? kNavExpandedWidth : kNavCompactWidth;
     ReloadProfiles();

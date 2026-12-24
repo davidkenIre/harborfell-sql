@@ -92,6 +92,7 @@ add_library(SQLClient.Data STATIC
     AssistantGit.cpp AssistantGit.h
     AssistantTools.cpp AssistantTools.h
     McpHost.cpp McpHost.h
+    CopilotClient.cpp CopilotClient.h
     SshTunnel.cpp SshTunnel.h
     ClaudeClient.cpp ClaudeClient.h
     AppPaths.cpp AppPaths.h

@@ -19,6 +19,8 @@
 #include "Assistant.h"
 #include "ChangeScripts.h"
 #include "ClaudeClient.h"
+#include "CopilotClient.h"
+#include "McpHost.h"
 #include "Code.h"
 #include "Debugger.h"
 #include "RoutineCall.h"
@@ -185,6 +187,7 @@ struct Chat {
         int entry;
         bool done;
         sqc::json::Value result;
+        uint64_t bridge = 0;  // Copilot (issue #105): the ChatToolPipe call to answer instead
     };
     std::vector<PendingTool> pending;
 
@@ -193,6 +196,18 @@ struct Chat {
     TextBoxState inputState;
     float scroll = 0;
     bool follow = true;  // keep the newest line in view while a reply streams in
+
+    // GitHub Copilot (issue #105). A chat keeps the provider it was started with. Copilot holds
+    // the conversation itself, in its session, so `messages` stays empty; the panel's entries
+    // are kept when a turn fails or is stopped, because Copilot remembers it either way.
+    bool copilot = false;
+    std::unique_ptr<sqc::CopilotProcess> agent;
+    std::string token;           // this chat's, for its tool calls (ChatToolPipe)
+    std::string session;         // Copilot's session id, once session/new has answered
+    std::string queued;          // the prompt waiting for the session to open
+    std::string lastContext;     // the context Copilot was last sent (copilot::PromptText)
+    int nextId = 1, initId = 0, newId = 0, promptId = 0;
+    std::set<std::string> ourCalls;  // toolCallIds of calls to the app's own tools
 };
 
 struct KeyTestResult {
@@ -1329,7 +1344,14 @@ public:
     SQC_WORKSPACE_FIELD(GitState, git)
 
     // Assistant (AssistantPanel.cpp)
-    bool AssistantAvailable() const { return assistantKey; }  // features stay hidden until a key is set
+    // Features stay hidden until the provider can be used: Claude with a key set, GitHub
+    // Copilot with its CLI found (issue #105; whether it is signed in shows on first use).
+    bool AssistantAvailable() const { return UsingCopilot() ? !copilotPath.empty() : assistantKey; }
+    bool UsingCopilot() const { return settings.assistantProvider == 1; }
+    const wchar_t* AssistantName() const { return UsingCopilot() ? L"Copilot" : L"Claude"; }
+    std::wstring copilotPath;  // FindCopilot(), at startup and when Settings looks again
+    void SetAssistantProvider(int provider);
+    void CopilotSignIn();      // copilot login, in a terminal tab
     sqc::assistant::Access AssistantAccess() const;           // for the open connection
     // The chat's mode on the open connection (issue #69); setting it saves the profile.
     sqc::assistant::Mode AssistantMode() const;
@@ -1569,6 +1591,19 @@ private:
     std::string DescribeChangeRequest(bool resumed) const;
     void ShowChangeRequestMenu(const Rect& anchor);
     void FailTurn(Document& doc, std::wstring message, bool error, sqc::assistant::ErrorAction action = {});
+    std::unique_ptr<Chat> MakeChat() const;
+    sqc::assistant::Context AssistantContext() const;
+    // One tool call, sent where its group runs (FinishRound's loop, and Copilot's calls).
+    void DispatchToolCall(Document& doc, const sqc::assistant::ToolCall& call, uint64_t bridge);
+    // GitHub Copilot (issue #105).
+    void StartCopilotTurn(Document& doc, const std::string& content);
+    void SendCopilotPrompt(Chat& c, const std::string& text);
+    void OnCopilotLine(Document& doc, const std::string& line);
+    void EndCopilotReply(Chat& c);  // the reply entry streaming in, finished
+    void CopilotThinking(Chat& c);
+    void OnChatToolCalls();
+    sqc::ChatToolPipe& ChatTools();
+    std::unique_ptr<sqc::ChatToolPipe> chatTools_;
     std::shared_ptr<std::atomic<bool>> assistantPending_ = std::make_shared<std::atomic<bool>>(false);
     static inline uint64_t nextToolCall_ = 1;
 
