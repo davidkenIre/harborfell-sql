@@ -1303,7 +1303,7 @@ T-SQL batch: a `DECLARE` for each argument, then the call itself.
 | Requirement | Notes |
 |---|---|
 | Windows 10 1809+ or Windows 11 | |
-| Visual Studio 2022 or later | With the **Desktop development with C++** workload. It supplies MSVC, CMake and Ninja. `Build\VsEnvironment.ps1` finds it with `vswhere`. |
+| Visual Studio 2026 or later | With the **Desktop development with C++** workload. Visual Studio 2022's compiler (MSVC 14.44) lacks `std::regex_constants::multiline`, which the find bar uses. It supplies MSVC, CMake and Ninja. `Build\VsEnvironment.ps1` finds it with `vswhere`. |
 | Internet access on the first configure | CMake downloads MariaDB Connector/C, the SQLite amalgamation and ODPI-C (FetchContent) into `out\`. |
 | PowerShell 7 (`pwsh`) | For `Build\NewAppIcon.ps1`. Windows PowerShell 5.1 leaves `$PSScriptRoot` empty in parameter defaults. |
 | .NET SDK | Only to build the installer (`WixToolset.Sdk` is an MSBuild SDK, restored from NuGet). |

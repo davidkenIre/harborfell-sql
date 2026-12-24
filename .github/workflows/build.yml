@@ -6,12 +6,19 @@
 # pushes skip the job.
 #
 # The release commit already holds the shipped version in version.json, so the build runs
-# with -NoBump: the exe and the MSI carry that same number. The tests need no server: the
+# with -NoBump: the exe and the MSI carry that same number. A pull request's build is
+# versioned the same way. The tests need no server: the
 # MySQL, Oracle, SQL Server and SSH tests skip when their environment variables are not set.
 name: Build
 
+# Pull requests are built and tested too (issue #135), so a contribution is checked before it
+# is reviewed. `pull_request`, not `pull_request_target`: a fork's pull request then runs with
+# a read-only token and no secrets, so its code can't publish or sign anything. Signing will
+# only ever be wired to pushes to main.
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 

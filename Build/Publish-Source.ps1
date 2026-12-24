@@ -14,14 +14,22 @@
          was tested);
       2. export HEAD with `git archive` into a temporary folder, so only tracked files go;
       3. run Test-PublicBinary.ps1 over every file in it, with the deny list. A hit stops here;
-      4. make the public clone's tree match it exactly (files removed here go there too);
-      5. commit as the GitHub noreply address set in that clone, and push.
+      4. fetch the public repository, and stop if it has commits since the last snapshot that
+         this script did not make (issue #135): a pull request merged on GitHub, say. The
+         snapshot replaces the whole tree, so publishing over such a commit would undo it.
+         Bring the change into this repository first, then run again with -Force;
+      5. make the public clone's tree match it exactly (files removed here go there too);
+      6. commit as the GitHub noreply address set in that clone, and push.
 
     The public clone must exist and have user.name and user.email set (the noreply address).
     Use -NoPush to look at the commit first.
 
 .PARAMETER PublicRepo
     The local clone of the public repository. Default: ironbark-sql beside this repo.
+
+.PARAMETER Force
+    Publish even though the public repository has commits that are not snapshots. Use it once
+    those changes are in this repository, so the snapshot keeps them.
 
 .PARAMETER NoPush
     Commit in the public clone, but do not push.
@@ -32,6 +40,7 @@
 [CmdletBinding()]
 param(
     [string]$PublicRepo = (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "ironbark-sql"),
+    [switch]$Force,
     [switch]$NoPush
 )
 
@@ -43,6 +52,29 @@ if (git status --porcelain) { throw "The working tree has uncommitted changes: c
 if (-not (Test-Path -LiteralPath (Join-Path $PublicRepo ".git"))) { throw "No clone of the public repository at $PublicRepo." }
 $email = git -C $PublicRepo config user.email
 if ($email -notmatch '@users\.noreply\.github\.com$') { throw "Set user.email in $PublicRepo to the GitHub noreply address first (it is $email)." }
+
+# 4. Anything on the public main that is not a snapshot. Snapshots are this script's commits:
+# the noreply author and an "Ironbark SQL x.y.z" subject. Newest first, back to the last one.
+git -C $PublicRepo fetch -q origin
+if ($LASTEXITCODE -ne 0) { throw "Could not fetch the public repository." }
+$remote = git -C $PublicRepo rev-parse -q --verify origin/main 2>$null
+if ($remote) {
+    $foreign = @()
+    foreach ($line in git -C $PublicRepo log --format="%h%x09%ae%x09%an%x09%s" origin/main) {
+        $hash, $author, $name, $subject = $line -split "`t", 4
+        if ($author -eq $email -and $subject -match '^Ironbark SQL \d+\.\d+\.\d+$') { break }
+        $foreign += "  $hash  $name  $subject"
+    }
+    if ($foreign -and -not $Force) {
+        throw ("The public repository has commits that are not snapshots:`n" + ($foreign -join "`n") +
+               "`nPublishing would replace their changes. Bring them into this repository first (each pull request " +
+               "on a branch, keeping its author), then run again with -Force.")
+    }
+    if ($foreign) { Write-Warning "Publishing over $($foreign.Count) commit(s) that are not snapshots (-Force):`n$($foreign -join "`n")" }
+    # Up to date with origin, so the push is a fast-forward over them.
+    git -C $PublicRepo merge -q --ff-only origin/main
+    if ($LASTEXITCODE -ne 0) { throw "The public clone has local commits that are not on GitHub: push or remove them first." }
+}
 
 $version = (Get-Content -Raw version.json | ConvertFrom-Json)
 $versionString = "$($version.Major).$($version.Minor).$($version.Build)"
@@ -61,14 +93,14 @@ try {
     $files = Get-ChildItem -LiteralPath $stage -Recurse -File | Where-Object { $_.Extension -notin '.png', '.ico', '.bmp', '.jpg' }
     & "$PSScriptRoot\Test-PublicBinary.ps1" -Path $files.FullName
 
-    # 4. The public tree becomes the snapshot: everything but .git replaced.
+    # 5. The public tree becomes the snapshot: everything but .git replaced.
     Get-ChildItem -LiteralPath $PublicRepo -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
     Copy-Item -Path (Join-Path $stage "*") -Destination $PublicRepo -Recurse -Force
 } finally {
     Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# 5. One commit per release.
+# 6. One commit per release.
 git -C $PublicRepo add -A
 if (-not (git -C $PublicRepo status --porcelain)) { Write-Host "The public repository already has this source."; return }
 git -C $PublicRepo commit -q -m "Ironbark SQL $versionString"
