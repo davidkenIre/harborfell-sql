@@ -1409,6 +1409,16 @@ version than the one running, the app offers to update. If you choose
    once the install finishes. The watcher logs to
    `%TEMP%\SQLClientRelaunch-*.log`.
 
+**Settings > About > Updates** says which updates are offered (issue #132).
+- **All** (the default) offers every newer build.
+- **Minor** offers only a new Major or Minor version, such as 1.1.x to 1.2.0.
+- **Major** offers only a new Major version, such as 1.x to 2.0.
+- **Never** turns the check off: the app then makes no request to the site at
+  all.
+
+A build held back this way is offered later, once a version that passes the
+setting is out.
+
 If the site can't be reached (offline, or blocked), the check is silent and only
 logged. To try the prompt without publishing a release, set `SQC_UPDATE_ROOT`
 to a folder holding a hand-made `latest.json`; the installer is then copied

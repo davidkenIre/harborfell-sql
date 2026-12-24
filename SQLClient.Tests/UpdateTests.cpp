@@ -55,3 +55,18 @@ TEST(UpdateInstallerUrlStaysOnTheSite) {
     CHECK(InstallerUrl(site, L"").empty());
     CHECK(InstallerUrl(L"https://ironbarksql.com", L"x.msi").empty());  // site must end in '/'
 }
+
+// Issue #132: which updates are offered, by the part of the version that went up.
+TEST(UpdateOfferLevelsSayWhichUpdatesAreOffered) {
+    CHECK(ShouldOffer(L"1.1.4", L"1.1.3", OfferLevel::EveryBuild));
+    CHECK(!ShouldOffer(L"1.1.4", L"1.1.3", OfferLevel::MinorAndMajor));  // a build within 1.1
+    CHECK(ShouldOffer(L"1.2.0", L"1.1.9", OfferLevel::MinorAndMajor));
+    CHECK(ShouldOffer(L"2.0.1", L"1.9.9", OfferLevel::MinorAndMajor));
+    CHECK(!ShouldOffer(L"1.2.0", L"1.1.9", OfferLevel::MajorOnly));
+    CHECK(ShouldOffer(L"2.0.0", L"1.9.9", OfferLevel::MajorOnly));
+    CHECK(!ShouldOffer(L"9.0.0", L"1.0.0", OfferLevel::Never));
+    // Never a downgrade, at any level: 2.0.0 to 1.5.0 has a smaller Major but a larger Minor.
+    CHECK(!ShouldOffer(L"1.5.0", L"2.0.0", OfferLevel::MinorAndMajor));
+    CHECK(!ShouldOffer(L"1.1.3", L"1.1.3", OfferLevel::EveryBuild));
+    CHECK(!ShouldOffer(L"x", L"1.1.3", OfferLevel::EveryBuild));
+}

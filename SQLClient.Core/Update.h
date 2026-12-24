@@ -37,6 +37,20 @@ std::optional<Manifest> ParseManifest(std::string_view utf8);
 // False when either side does not parse: an unreadable version is never "an update".
 bool IsNewer(std::wstring_view candidate, std::wstring_view installed);
 
+// Which updates to be told about (issue #132), by the part of the version that went up. Saved
+// as its number, so the order is fixed.
+enum class OfferLevel {
+    EveryBuild = 0,     // any newer version: 1.1.1 to 1.1.2 (the default, as before)
+    MinorAndMajor = 1,  // Major or Minor went up: 1.1.x to 1.2.0
+    MajorOnly = 2,      // Major went up: 1.x to 2.0
+    Never = 3,          // nothing; the app does not even look (SelfUpdate.cpp)
+};
+
+// Whether candidate is an update worth offering at level. A build held back this way is still
+// offered once a later one passes: with MinorAndMajor, 1.1.3 sees nothing in 1.1.5, but is
+// offered 1.2.0 when it is out, since that is what the manifest names then.
+bool ShouldOffer(std::wstring_view candidate, std::wstring_view installed, OfferLevel level);
+
 // The manifest's File joined onto the archive root as a backslash-only path. Splitting on '/'
 // first, as Accounts learned: gluing "0.1.3/x.msi" on with one backslash gives a mixed path.
 std::wstring InstallerPath(std::wstring_view root, std::wstring_view file);

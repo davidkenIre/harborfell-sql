@@ -438,6 +438,17 @@ void PaintSettingsPage(App& app, const Rect& c) {
         card(L"About", L"this copy, and what it keeps");
         row(L'\uE946', L"Ironbark SQL", std::wstring(L"Version ") + AppVersion() + L"  \u00B7  MySQL, SQLite, Oracle and SQL Server", 0,
             nullptr);
+        // Issue #132. Checked at each start; Never makes no request at all.
+        row(L'\uE895', L"Updates", L"Offer every build, new minor or major versions, major versions only, or never check", 300,
+            [&](const Rect& r) {
+                const std::wstring_view options[] = {L"All", L"Minor", L"Major", L"Never"};
+                const int current = std::clamp(settings.updateLevel, 0, 3);
+                const int chosen = ui.Segmented(MakeId("settings.updates"), r, options, current);
+                if (chosen != current) {
+                    settings.updateLevel = chosen;
+                    app.SaveSettings();
+                }
+            });
         const std::wstring logs = FileLog::Directory();
         row(L'\uE7C3', L"Log files", logs, 132, [&](const Rect& r) {
             if (ui.Button(MakeId("settings.logs"), r, L"Open folder")) {

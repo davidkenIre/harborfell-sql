@@ -432,7 +432,15 @@ HANDLE StartRelaunchWatcher(DWORD installerId, const std::wstring& version, std:
 void App::CheckForUpdate() {
     const HWND hwnd = hwnd_;
     const std::wstring installed = AppVersion();
-    std::thread([hwnd, installed] {
+    // Issue #132: which updates to offer. "Never" does not ask the site at all: no request
+    // leaves the machine unless the user's settings call for one, which the code signing
+    // policy's privacy statement promises (issues #61, #134).
+    const auto level = static_cast<update::OfferLevel>(std::clamp(settings.updateLevel, 0, 3));
+    if (level == update::OfferLevel::Never) {
+        FileLog::Write(L"Update check: off in Settings");
+        return;
+    }
+    std::thread([hwnd, installed, level] {
         std::wstring path, error;
         const auto text = FetchManifest(path, error);
         if (!text) {
@@ -446,6 +454,11 @@ void App::CheckForUpdate() {
         }
         if (!update::IsNewer(m->version, installed)) {
             FileLog::Write(L"Update check: %s is current (latest %s)", installed.c_str(), m->version.c_str());
+            return;
+        }
+        if (!update::ShouldOffer(m->version, installed, level)) {
+            FileLog::Write(L"Update check: %s available, not offered at this setting (running %s)", m->version.c_str(),
+                           installed.c_str());
             return;
         }
         FileLog::Write(L"Update check: %s available (running %s)", m->version.c_str(), installed.c_str());

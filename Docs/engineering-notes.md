@@ -2741,3 +2741,14 @@ projects, built by CI from their public repository. Decided with the owner:
   needs a share to start after a space, a quote or the start of the text), the GitHub handle
   matched the owner's name entry, and the `SQC_TEST_*` variable names matched the test
   login entry (now matched in lower case only, in the deny list).
+
+## Which updates to offer (2026-12-24, issue #132)
+
+Settings > About > Updates offers every build (the default), new minor or major versions, major
+versions only, or never. `update::ShouldOffer` decides it in Core, beside `IsNewer`, by the first
+version field that went up, and never offers a downgrade at any level. 1.5.0 is not newer
+than 2.0.0, even though its Minor field is larger. **Never** returns before the check's thread
+starts, so no request is made at all. That came forward from "later" because of code signing
+(#61): SignPath's terms ask that software sending anything to a server the user did not choose
+say so in its privacy statement and let the user turn it off. The update check is the only such
+request. The assistant talks only to the API whose key the user entered.

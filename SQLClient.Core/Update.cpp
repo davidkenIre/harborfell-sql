@@ -54,6 +54,18 @@ bool IsNewer(std::wstring_view candidate, std::wstring_view installed) {
     return a && b && *a > *b;
 }
 
+bool ShouldOffer(std::wstring_view candidate, std::wstring_view installed, OfferLevel level) {
+    const auto a = ParseVersion(candidate), b = ParseVersion(installed);
+    if (!a || !b || !(*a > *b)) return false;
+    switch (level) {
+        case OfferLevel::EveryBuild: return true;
+        case OfferLevel::MinorAndMajor: return (*a)[0] > (*b)[0] || ((*a)[0] == (*b)[0] && (*a)[1] > (*b)[1]);
+        case OfferLevel::MajorOnly: return (*a)[0] > (*b)[0];
+        case OfferLevel::Never: return false;
+    }
+    return false;
+}
+
 std::wstring InstallerPath(std::wstring_view root, std::wstring_view file) {
     std::wstring path(root);
     while (!path.empty() && (path.back() == L'\\' || path.back() == L'/')) path.pop_back();

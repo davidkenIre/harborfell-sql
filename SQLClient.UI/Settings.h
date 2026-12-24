@@ -27,6 +27,7 @@ struct Settings {
     int monitorRefreshSeconds = 0; // the Monitor pages' auto-refresh; 0 = off (issue #48)
     bool monitorHideOwn = false;   // the Monitor pages leave out this app's own sessions (issue #56)
     int terminalScrollback = 10000;  // lines of history each terminal keeps (issue #39)
+    int updateLevel = 0;  // which updates are offered: update::OfferLevel's number (issue #132)
 
     // Toad's defaults, deliberately: autocommit off, so a mistaken UPDATE can be rolled back,
     // and a fetch limit, so SELECT * on a big table does not pull it all into memory.

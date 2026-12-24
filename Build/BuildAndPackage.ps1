@@ -166,11 +166,13 @@ if (-not $ArchiveRoot) {
     $configured = Join-Path $env:APPDATA "IronbarkSQL-Release\archive-root.txt"
     $ArchiveRoot = if (Test-Path -LiteralPath $configured) { (Get-Content -LiteralPath $configured -TotalCount 1).Trim() } else { Join-Path (Split-Path $PSScriptRoot -Parent) "out\archive" }
 }
-$archiveRoot = Join-Path $ArchiveRoot $versionString
-New-Item -ItemType Directory -Force -Path $archiveRoot | Out-Null
+# Not $archiveRoot: PowerShell names ignore case, so that is $ArchiveRoot itself, and 1.1.4's
+# manifest went into its own version folder instead of beside them.
+$versionFolder = Join-Path $ArchiveRoot $versionString
+New-Item -ItemType Directory -Force -Path $versionFolder | Out-Null
 
 $archivedFileName = "Ironbark SQL.Installer.msi"
-$archivedMsi = Join-Path $archiveRoot $archivedFileName
+$archivedMsi = Join-Path $versionFolder $archivedFileName
 Copy-Item $builtMsi -Destination $archivedMsi -Force
 
 # Single-target manifest (the shape SQLClient.Core\Update.h reads). File is
@@ -191,7 +193,7 @@ foreach ($extraRoot in $AlsoPublishTo) {
     Write-Host "Also published to $extraRoot"
 }
 
-Write-Host "Released $versionString - installer archived under $archiveRoot\, manifest updated at $manifestPath"
+Write-Host "Released $versionString - installer archived under $versionFolder\, manifest updated at $manifestPath"
 
 # The website (issue #100): the installer becomes a release asset of the website repo and the
 # build becomes its Major.Minor's download, with any highlights added to that version's features

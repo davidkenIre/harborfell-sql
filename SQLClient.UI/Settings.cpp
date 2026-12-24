@@ -118,6 +118,7 @@ void Settings::Load() {
     monitorRefreshSeconds = static_cast<int>(std::min<DWORD>(3600, ReadDword(key, L"MonitorRefreshSeconds", 0)));
     monitorHideOwn = ReadDword(key, L"MonitorHideOwn", 0) != 0;
     terminalScrollback = static_cast<int>(std::clamp<DWORD>(ReadDword(key, L"TerminalScrollback", 10000), 1000, 100000));
+    updateLevel = static_cast<int>(std::min<DWORD>(3, ReadDword(key, L"UpdateLevel", 0)));
     autocommit = ReadDword(key, L"Autocommit", 0) != 0;
     fetchLimit = static_cast<int>(std::clamp<DWORD>(ReadDword(key, L"FetchLimit", 1000), 100, 1000000));
     stopOnError = ReadDword(key, L"StopOnError", 1) != 0;
@@ -191,6 +192,7 @@ void Settings::Save() const {
     WriteDword(key, L"MonitorRefreshSeconds", static_cast<DWORD>(monitorRefreshSeconds));
     WriteDword(key, L"MonitorHideOwn", monitorHideOwn ? 1 : 0);
     WriteDword(key, L"TerminalScrollback", static_cast<DWORD>(terminalScrollback));
+    WriteDword(key, L"UpdateLevel", static_cast<DWORD>(updateLevel));
     WriteDword(key, L"Autocommit", autocommit);
     WriteDword(key, L"FetchLimit", static_cast<DWORD>(fetchLimit));
     WriteDword(key, L"StopOnError", stopOnError);
