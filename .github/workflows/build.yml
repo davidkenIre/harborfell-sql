@@ -21,7 +21,10 @@ permissions:
 jobs:
   build:
     if: github.repository == 'davidkenIre/ironbark-sql'
-    runs-on: windows-2022
+    # Visual Studio 2026, the compiler releases are built with. windows-2022's Visual Studio 2022
+    # (MSVC 14.44) lacks std::regex_constants::multiline, which Find.cpp uses. GitHub is moving
+    # its images to Visual Studio 2027, so this label changes when the local build moves too.
+    runs-on: windows-2025-vs2026
     steps:
       - uses: actions/checkout@v4
 

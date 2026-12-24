@@ -23,6 +23,7 @@ BEGIN
             VALUE "FileDescription", "Ironbark SQL"
             VALUE "FileVersion", SQC_VERSION_STRING
             VALUE "InternalName", "SQLClient.UI"
+            VALUE "LegalCopyright", "Copyright (c) 2026 The Ironbark SQL authors. MIT licence."
             VALUE "OriginalFilename", "SQLClient.UI.exe"
             VALUE "ProductName", "Ironbark SQL"
             VALUE "ProductVersion", SQC_VERSION_STRING
