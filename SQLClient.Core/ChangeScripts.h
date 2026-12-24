@@ -13,7 +13,7 @@
 // it lives only in its object file (ACME\function\X.fnc, see Code.h), and the DDL step names it
 // with "@@../../../ACME/function/X.fnc". So a step can't drift from the code in the repository.
 // The user's own DevOps runner deploys the same files to Production with SQL*Plus, completely
-// independent of Ironbark (which never changes Production: issue #70). That is why the steps
+// independent of Harborfell (which never changes Production: issue #70). That is why the steps
 // are read here exactly as SQL*Plus would read them, and anything SQL*Plus would do
 // differently (a lone "/" running a statement twice, a blank line cutting a statement short, a
 // statement never terminated) is refused rather than quietly run another way.

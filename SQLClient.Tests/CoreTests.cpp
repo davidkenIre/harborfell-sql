@@ -1849,7 +1849,7 @@ TEST(McpProtocolAnswersAndRefuses) {
     const json::Value init = json::Parse(mcp::Handle(R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}})", nullptr));
     CHECK(init.Get("id").AsInt() == 1);
     CHECK(init.Get("result").Get("protocolVersion").AsString() == "2025-03-26");
-    CHECK(init.Get("result").Get("serverInfo").Get("name").AsString() == "ironbark-sql");
+    CHECK(init.Get("result").Get("serverInfo").Get("name").AsString() == "harborfell-sql");
     CHECK(mcp::Handle(R"({"jsonrpc":"2.0","method":"notifications/initialized"})", nullptr).empty());
     CHECK(json::Parse(mcp::Handle("not json", nullptr)).Get("error").Get("code").AsInt() == -32700);
     CHECK(json::Parse(mcp::Handle(R"({"jsonrpc":"2.0","id":"x","method":"resources/list"})", nullptr)).Get("error").Get("code").AsInt() == -32601);

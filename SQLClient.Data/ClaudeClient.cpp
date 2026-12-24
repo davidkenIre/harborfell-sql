@@ -14,7 +14,7 @@ namespace sqc {
 namespace {
 
 constexpr wchar_t kHost[] = L"api.anthropic.com";
-constexpr wchar_t kUserAgent[] = L"IronbarkSQL/1.0";
+constexpr wchar_t kUserAgent[] = L"HarborfellSQL/1.0";
 // The API version these requests are written against (see Docs/engineering-notes.md).
 constexpr wchar_t kApiVersion[] = L"2026-10-21";
 // Server-side refusal fallback (assistant::BuildRequestBody's "fallbacks": "default").
@@ -264,7 +264,7 @@ void SaveApiKey(const std::wstring& apiKey) {
         return;
     DATA_BLOB in{static_cast<DWORD>(apiKey.size() * sizeof(wchar_t)), reinterpret_cast<BYTE*>(const_cast<wchar_t*>(apiKey.data()))};
     DATA_BLOB out{};
-    if (CryptProtectData(&in, L"Ironbark SQL assistant key", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+    if (CryptProtectData(&in, L"Harborfell SQL assistant key", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
         RegSetValueExW(key, kKeyValue, 0, REG_BINARY, out.pbData, out.cbData);
         LocalFree(out.pbData);
     }

@@ -1,6 +1,6 @@
 # Build and package
 
-`Build\BuildAndPackage.ps1` produces a versioned release of Ironbark SQL.
+`Build\BuildAndPackage.ps1` produces a versioned release of Harborfell SQL.
 It follows a release process proven on other desktop apps: test first, package only on success.
 
 ```powershell
@@ -26,7 +26,7 @@ It follows a release process proven on other desktop apps: test first, package o
 7. **Re-pin `version.json`.** This should be a no-op, and is kept as a tripwire.
 8. **Archive**:
    - copy the MSI to
-     `<ArchiveRoot>\<version>\Ironbark SQL.Installer.msi`;
+     `<ArchiveRoot>\<version>\Harborfell SQL.Installer.msi`;
    - write `<ArchiveRoot>\latest.json`, which holds
      `{"Version","File","Sha256"}`.
 
@@ -48,10 +48,10 @@ resets `Build` to 0 and step 3 then bumps it, the same as in the other repos.
 
 ## Installing
 
-`msiexec /i "Ironbark SQL.Installer.msi" /quiet` does the following, with
+`msiexec /i "Harborfell SQL.Installer.msi" /quiet` does the following, with
 no UAC prompt:
 
-- installs per user to `%LOCALAPPDATA%\Programs\Ironbark SQL\` (issue
+- installs per user to `%LOCALAPPDATA%\Programs\Harborfell SQL\` (issue
   #31: an exception to the house standard's Program Files, explained in
   `Package.wxs`);
 - adds a shortcut to the user's own Start Menu;
@@ -59,4 +59,4 @@ no UAC prompt:
 - upgrades any earlier version in place (`MajorUpgrade`).
 
 Uninstall from Settings → Apps. Uninstalling leaves the user's settings in
-`HKCU\Software\IronbarkSQL`, so a reinstall picks them up again.
+`HKCU\Software\HarborfellSQL`, so a reinstall picks them up again.

@@ -1,6 +1,6 @@
 #pragma once
 
-// Per-user preferences in HKCU\Software\IronbarkSQL - the same key the installer's
+// Per-user preferences in HKCU\Software\HarborfellSQL - the same key the installer's
 // Start Menu shortcut component writes under, so one key holds everything this app owns.
 // Saved connections live under its Connections subkey (ProfileStore, in SQLClient.Data). The app
 // reads nothing from HKLM.

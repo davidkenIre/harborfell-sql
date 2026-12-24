@@ -1,6 +1,6 @@
-# Feature survey: Ironbark SQL against other SQL clients
+# Feature survey: Harborfell SQL against other SQL clients
 
-December 2026, issue #82. This compares Ironbark SQL 0.1.45 with Toad for Oracle (2026 R2),
+December 2026, issue #82. This compares Harborfell SQL 0.1.45 with Toad for Oracle (2026 R2),
 PL/SQL Developer (16), DataGrip (2026.3) and DBeaver (26.3, Community and PRO). Oracle SQL
 Developer and HeidiSQL are mentioned where they set the baseline.
 
@@ -8,10 +8,10 @@ The competitors' columns come from their documentation, release notes and long-s
 product behaviour, not from a hands-on trial of each 2026 release. Treat a single cell as
 "they are known for this", not as a tested claim.
 
-Key: **Yes** = Ironbark has it; **Part** = some of it; **No** = missing.
+Key: **Yes** = Harborfell has it; **Part** = some of it; **No** = missing.
 T = Toad, P = PL/SQL Developer, G = DataGrip, D = DBeaver.
 
-## Where Ironbark is already ahead
+## Where Harborfell is already ahead
 
 These should be kept and featured in the README, not reworked.
 
@@ -32,7 +32,7 @@ These should be kept and featured in the README, not reworked.
 
 ## Editor
 
-| Feature | Ironbark | Others | Notes |
+| Feature | Harborfell | Others | Notes |
 |---|---|---|---|
 | Find and replace in the editor (Ctrl+F, Ctrl+H, F3, regex) | **No** | T P G D | Only the terminal has a find (Ctrl+Shift+F). This is the most conspicuous gap in the app. |
 | Code completion: schemas, tables, columns (alias-aware), package members, keywords | **No** | T P G D | The object cache the tree and Ctrl+K already use has most of what it needs. |
@@ -48,9 +48,9 @@ These should be kept and featured in the README, not reworked.
 
 ## Results
 
-| Feature | Ironbark | Others | Notes |
+| Feature | Harborfell | Others | Notes |
 |---|---|---|---|
-| Edit data in the grid (update, insert, delete rows, then save or revert) | **No** | T P G D | Expected by every user of these tools. Needs a key (primary key or ROWID) and the transaction rules Ironbark already has. |
+| Edit data in the grid (update, insert, delete rows, then save or revert) | **No** | T P G D | Expected by every user of these tools. Needs a key (primary key or ROWID) and the transaction rules Harborfell already has. |
 | Filter and sort the grid without re-running | **No** | T P G D | |
 | Single-row (record) view for wide rows | **No** | T P G D | |
 | LOB viewer and editor (CLOB text, JSON, XML, BLOB image or hex, save to a file) | **No** | T P G D | |
@@ -61,7 +61,7 @@ These should be kept and featured in the README, not reworked.
 
 ## Query performance
 
-| Feature | Ironbark | Others | Notes |
+| Feature | Harborfell | Others | Notes |
 |---|---|---|---|
 | Explain plan | **Yes** | T P G D | Shift+F9. |
 | Plan as a tree or diagram, with cost and cardinality per step | **Part** | T P G D | |
@@ -71,12 +71,12 @@ These should be kept and featured in the README, not reworked.
 
 ## Schema and objects
 
-| Feature | Ironbark | Others | Notes |
+| Feature | Harborfell | Others | Notes |
 |---|---|---|---|
 | Schema browser with detail tabs | **Yes** | T P G D | On a par with Toad. |
 | Object actions (compile, enable/disable, rebuild, grants, synonyms) | **Yes** | T P G D | 0.1.41–0.1.43. |
 | Create and alter dialogs: table designer (columns, keys, indexes) with a DDL preview | **No** | T P G D | Actions cover changes to objects that exist. Nothing creates a table or adds a column without typing DDL. |
-| Schema compare and sync script, between two connections or a connection and git | **No** | T P G D | Ironbark compares code with git already. Tables, indexes and constraints are the gap. |
+| Schema compare and sync script, between two connections or a connection and git | **No** | T P G D | Harborfell compares code with git already. Tables, indexes and constraints are the gap. |
 | ER diagram of a schema or a selection of tables | **No** | T G D | |
 | Search in source across a schema (text in all views, routines, triggers) | **Part** | T P G D | Ctrl+K searches names, and MySQL's Used by searches text. |
 | Users, roles and privileges editor | **Part** | T D (G) | Grant and revoke from the Grants tab. |
@@ -85,7 +85,7 @@ These should be kept and featured in the README, not reworked.
 
 ## Data movement
 
-| Feature | Ironbark | Others | Notes |
+| Feature | Harborfell | Others | Notes |
 |---|---|---|---|
 | Import CSV or Excel into a table (column mapping, preview, commit size) | **No** | T P G D | |
 | Copy tables and data between connections (also across engines) | **No** | T G D | DBeaver's Data Transfer is the reference. |
@@ -94,7 +94,7 @@ These should be kept and featured in the README, not reworked.
 
 ## Connections and engines
 
-| Feature | Ironbark | Others | Notes |
+| Feature | Harborfell | Others | Notes |
 |---|---|---|---|
 | PostgreSQL | **No** | T(Data Studio) G D | The largest gap in reach. The engine interface was built for it (issue #4). The app does not offer it until it is implemented (issue #125). |
 | SQL Server | **No** | G D (T) | |
@@ -105,7 +105,7 @@ These should be kept and featured in the README, not reworked.
 
 ## PL/SQL development
 
-| Feature | Ironbark | Others | Notes |
+| Feature | Harborfell | Others | Notes |
 |---|---|---|---|
 | Debugger | **Yes** | T P G(no) D(PRO) | On a par with PL/SQL Developer's. |
 | Unit tests (utPLSQL: run, results, coverage) | **No** | T P(plug-in) (SQL Developer) | |
@@ -114,11 +114,11 @@ These should be kept and featured in the README, not reworked.
 
 ## Productivity and automation
 
-| Feature | Ironbark | Others | Notes |
+| Feature | Harborfell | Others | Notes |
 |---|---|---|---|
 | Query history | **Yes** | T P G D | |
 | Saved queries and favourites, shared through the git folder | **No** | T P G D | |
-| MCP server, so other AI agents (Claude Code and others) can use Ironbark's connections | **No** | G D | DataGrip 2026.2 and DBeaver 26.0/26.3 added one. It suits Ironbark's assistant and safety rules well. |
+| MCP server, so other AI agents (Claude Code and others) can use Harborfell's connections | **No** | G D | DataGrip 2026.2 and DBeaver 26.0/26.3 added one. It suits Harborfell's assistant and safety rules well. |
 | Scheduled tasks (run a script or an export nightly) | **No** | T D | Toad Automation Designer, DBeaver Tasks. |
 | Command-line runner (run a script against a saved connection) | **No** | G D | DBeaver's `dbvr`. |
 | Cross-database query (join tables from two connections) | **No** | G | DataGrip 2026.3, through DuckDB. Low priority. |

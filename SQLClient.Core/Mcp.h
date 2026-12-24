@@ -6,7 +6,7 @@
 //
 // How it is put together, and why:
 //
-//   agent --stdio--> ironbark-mcp.exe --named pipe--> Ironbark SQL (running) --> database
+//   agent --stdio--> SQLClient.UI.exe --mcp --named pipe--> Harborfell SQL (running) --> database
 //
 // - stdio, because that is how an agent starts a local MCP server: it runs a command and talks
 //   over its stdin and stdout. Nothing listens on a network port, so nothing on the network -
@@ -39,7 +39,7 @@
 namespace sqc::mcp {
 
 constexpr const char* kProtocolVersion = "2025-06-18";
-constexpr const char* kServerName = "ironbark-sql";
+constexpr const char* kServerName = "harborfell-sql";
 
 struct Connection {
     std::string name;

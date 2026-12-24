@@ -3,7 +3,7 @@
     Publishes a snapshot of this repository's HEAD to the public source repository.
 
 .DESCRIPTION
-    Issue #134. The source is public at github.com/davidkenIre/ironbark-sql, but not this
+    Issue #134. The source is public at github.com/davidkenIre/harborfell-sql, but not this
     repository's history: its commits carry the house servers' names, the former product
     name and the owner's details, which the current tree no longer does. So the public repo
     gets snapshots, one commit per release, and this repository stays where the work, the
@@ -25,7 +25,7 @@
     Use -NoPush to look at the commit first.
 
 .PARAMETER PublicRepo
-    The local clone of the public repository. Default: ironbark-sql beside this repo.
+    The local clone of the public repository. Default: harborfell-sql beside this repo.
 
 .PARAMETER Force
     Publish even though the public repository has commits that are not snapshots. Use it once
@@ -39,7 +39,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$PublicRepo = (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "ironbark-sql"),
+    [string]$PublicRepo = (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "harborfell-sql"),
     [switch]$Force,
     [switch]$NoPush
 )
@@ -54,7 +54,7 @@ $email = git -C $PublicRepo config user.email
 if ($email -notmatch '@users\.noreply\.github\.com$') { throw "Set user.email in $PublicRepo to the GitHub noreply address first (it is $email)." }
 
 # 4. Anything on the public main that is not a snapshot. Snapshots are this script's commits:
-# the noreply author and an "Ironbark SQL x.y.z" subject. Newest first, back to the last one.
+# the noreply author and an "Harborfell SQL x.y.z" subject. Newest first, back to the last one.
 git -C $PublicRepo fetch -q origin
 if ($LASTEXITCODE -ne 0) { throw "Could not fetch the public repository." }
 $remote = git -C $PublicRepo rev-parse -q --verify origin/main 2>$null
@@ -62,7 +62,8 @@ if ($remote) {
     $foreign = @()
     foreach ($line in git -C $PublicRepo log --format="%h%x09%ae%x09%an%x09%s" origin/main) {
         $hash, $author, $name, $subject = $line -split "`t", 4
-        if ($author -eq $email -and $subject -match '^Ironbark SQL \d+\.\d+\.\d+$') { break }
+        # Snapshots up to 1.1 are titled with the product's former name (issue #136).
+        if ($author -eq $email -and $subject -match '^(Harborfell|Ironbark) SQL \d+\.\d+\.\d+$') { break }
         $foreign += "  $hash  $name  $subject"
     }
     if ($foreign -and -not $Force) {
@@ -80,7 +81,7 @@ $version = (Get-Content -Raw version.json | ConvertFrom-Json)
 $versionString = "$($version.Major).$($version.Minor).$($version.Build)"
 
 # 2. Only what git tracks: no build output, no local settings.
-$stage = Join-Path ([IO.Path]::GetTempPath()) ("ironbark-source-" + [Guid]::NewGuid().ToString("N"))
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("harborfell-source-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
     $zip = "$stage.zip"
@@ -103,9 +104,9 @@ try {
 # 6. One commit per release.
 git -C $PublicRepo add -A
 if (-not (git -C $PublicRepo status --porcelain)) { Write-Host "The public repository already has this source."; return }
-git -C $PublicRepo commit -q -m "Ironbark SQL $versionString"
+git -C $PublicRepo commit -q -m "Harborfell SQL $versionString"
 if ($LASTEXITCODE -ne 0) { throw "Commit in $PublicRepo failed." }
-if ($NoPush) { Write-Host "Committed Ironbark SQL $versionString in $PublicRepo (not pushed)."; return }
+if ($NoPush) { Write-Host "Committed Harborfell SQL $versionString in $PublicRepo (not pushed)."; return }
 git -C $PublicRepo push -q origin HEAD
 if ($LASTEXITCODE -ne 0) { throw "Push from $PublicRepo failed." }
 Write-Host "Published the source of $versionString to the public repository."

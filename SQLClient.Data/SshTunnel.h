@@ -11,10 +11,10 @@
 // prompt. The cost is that ssh.exe has no API, so:
 //
 // - Passwords and passphrases go through SSH_ASKPASS, forced (SSH_ASKPASS_REQUIRE=force): ssh
-//   runs this same exe, which answers from IRONBARK_SSH_SECRET - the secret DPAPI-encrypted
+//   runs this same exe, which answers from HARBORFELL_SSH_SECRET - the secret DPAPI-encrypted
 //   for this user, as it is in the registry, so it is never plain text in ssh's environment.
 //   The helper answers only a password or passphrase prompt, never a yes/no question.
-// - Host keys: the app's own known_hosts (%LOCALAPPDATA%\IronbarkSQL\known_hosts), trusted on
+// - Host keys: the app's own known_hosts (%LOCALAPPDATA%\HarborfellSQL\known_hosts), trusted on
 //   first use (StrictHostKeyChecking=accept-new) and refused if the key later changes, which ssh
 //   reports and the error shows. The user's own known_hosts is left alone.
 // - "Up" means the local port accepts a connection: ssh opens forwards only after it has

@@ -5,7 +5,7 @@
 // Ported from DiskSpaceMap, an earlier native app, so the two look like one family; the
 // translucent values are deliberate, they are composited over the Mica backdrop.
 //
-// Accent: one accent family per app. Ironbark SQL is amber (issue #2). Changing it is the
+// Accent: one accent family per app. Harborfell SQL is amber (issue #2). Changing it is the
 // kAccent* literals in Theme.cpp, plus Build\NewAppIcon.ps1's palette - never a re-theme.
 
 #include <d2d1.h>

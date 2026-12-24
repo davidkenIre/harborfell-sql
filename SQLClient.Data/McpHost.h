@@ -32,7 +32,7 @@
 
 namespace sqc {
 
-// "\\.\pipe\IronbarkSQL-mcp-<the user's SID>".
+// "\\.\pipe\HarborfellSQL-mcp-<the user's SID>".
 std::wstring McpPipeName();
 
 // One request, one reply: connects, checks the server runs as this user, writes, reads, closes.

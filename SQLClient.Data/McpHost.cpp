@@ -91,7 +91,7 @@ Value Error(const std::string& text) {
 
 }  // namespace
 
-std::wstring McpPipeName() { return L"\\\\.\\pipe\\IronbarkSQL-mcp-" + UserSid(); }
+std::wstring McpPipeName() { return L"\\\\.\\pipe\\HarborfellSQL-mcp-" + UserSid(); }
 
 bool McpPipeRequest(const std::wstring& pipe, const std::string& request, std::string& reply, std::string& error) {
     Handle h;
@@ -104,7 +104,7 @@ bool McpPipeRequest(const std::wstring& pipe, const std::string& request, std::s
                           SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
         if (h.h != INVALID_HANDLE_VALUE) break;
         if (GetLastError() != ERROR_PIPE_BUSY || std::chrono::steady_clock::now() > until) {
-            error = "Ironbark SQL isn't running, so there is nothing to ask. Ask the user to open it (the connections and "
+            error = "Harborfell SQL isn't running, so there is nothing to ask. Ask the user to open it (the connections and "
                     "their settings are there), then try again.";
             return false;
         }
@@ -113,12 +113,12 @@ bool McpPipeRequest(const std::wstring& pipe, const std::string& request, std::s
     // Only a server running as this same user is spoken to (see McpHost.h).
     ULONG pid = 0;
     if (!GetNamedPipeServerProcessId(h.h, &pid) || ProcessSid(pid) != UserSid() || UserSid().empty()) {
-        error = "The Ironbark SQL pipe is held by a process that isn't running as this user. Nothing was sent.";
+        error = "The Harborfell SQL pipe is held by a process that isn't running as this user. Nothing was sent.";
         return false;
     }
     DWORD mode = PIPE_READMODE_MESSAGE;
     if (!SetNamedPipeHandleState(h.h, &mode, nullptr, nullptr) || !WriteAll(h.h, request) || !ReadMessage(h.h, reply)) {
-        error = "Ironbark SQL stopped answering.";
+        error = "Harborfell SQL stopped answering.";
         return false;
     }
     return true;
@@ -178,7 +178,7 @@ void McpHost::Serve(std::wstring pipe) {
             try {
                 reply = Answer(request);
             } catch (const std::exception& e) {
-                reply = json::Dump(Error(std::string("Ironbark SQL failed: ") + e.what()));
+                reply = json::Dump(Error(std::string("Harborfell SQL failed: ") + e.what()));
             }
             WriteAll(h, reply);
             FlushFileBuffers(h);
@@ -259,7 +259,7 @@ std::string McpHost::Answer(const std::string& request) {
         const bool windowsAuth = p.engine == EngineKind::SqlServer && p.user.empty();
         if (p.engine != EngineKind::Sqlite && !windowsAuth && p.password.empty() && !p.savePassword) {
             out = Error("This connection asks for its password each time, so an agent can't sign in to it. The user can "
-                        "turn on Remember password for it in Ironbark SQL.");
+                        "turn on Remember password for it in Harborfell SQL.");
         } else {
             try {
                 conn = OpenConnection(p);
@@ -295,7 +295,7 @@ Value McpPipeBackend::Ask(const Value& request) {
     try {
         return json::Parse(reply);
     } catch (...) {
-        throw std::runtime_error("Ironbark SQL sent an answer that isn't JSON.");
+        throw std::runtime_error("Harborfell SQL sent an answer that isn't JSON.");
     }
 }
 

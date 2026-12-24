@@ -1,7 +1,7 @@
 #pragma once
 
 // Query history (issue #10): every statement run, kept in a small SQLite database at
-// %LOCALAPPDATA%\IronbarkSQL\history.db - per Windows user, because it can contain
+// %LOCALAPPDATA%\HarborfellSQL\history.db - per Windows user, because it can contain
 // literal values from your data. SQLite because the app already links it, and a search over
 // tens of thousands of statements is one indexed query rather than a file scan.
 

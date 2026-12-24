@@ -49,8 +49,8 @@ struct SshTunnel {
 
 namespace {
 
-constexpr const wchar_t* kAskpassFlag = L"IRONBARK_SSH_ASKPASS";
-constexpr const wchar_t* kSecretVar = L"IRONBARK_SSH_SECRET";
+constexpr const wchar_t* kAskpassFlag = L"HARBORFELL_SSH_ASKPASS";
+constexpr const wchar_t* kSecretVar = L"HARBORFELL_SSH_SECRET";
 
 std::string Hex(const BYTE* p, size_t n) {
     static const char* digits = "0123456789abcdef";
@@ -73,7 +73,7 @@ std::vector<BYTE> Unhex(const std::wstring& s) {
 std::wstring Protect(const std::wstring& secret) {
     DATA_BLOB in{static_cast<DWORD>(secret.size() * sizeof(wchar_t)), reinterpret_cast<BYTE*>(const_cast<wchar_t*>(secret.data()))};
     DATA_BLOB out{};
-    if (!CryptProtectData(&in, L"Ironbark SQL SSH", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return {};
+    if (!CryptProtectData(&in, L"Harborfell SQL SSH", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return {};
     std::wstring hex = Widen(Hex(out.pbData, out.cbData));
     LocalFree(out.pbData);
     return hex;
@@ -154,7 +154,10 @@ std::vector<wchar_t> Environment(const std::wstring& self, const std::wstring& s
     if (wchar_t* block = GetEnvironmentStringsW()) {
         for (const wchar_t* p = block; *p; p += wcslen(p) + 1) {
             const std::wstring v = p;
-            if (_wcsnicmp(p, L"SSH_ASKPASS", 11) == 0 || _wcsnicmp(p, L"IRONBARK_SSH", 12) == 0) continue;
+            // Lengths from the literals themselves: the rename to Harborfell (issue #136) left a
+            // hand-counted 12 here, the length of the old prefix, which matched a shorter prefix.
+            static constexpr wchar_t kAskpass[] = L"SSH_ASKPASS", kOurs[] = L"HARBORFELL_SSH";
+            if (_wcsnicmp(p, kAskpass, std::size(kAskpass) - 1) == 0 || _wcsnicmp(p, kOurs, std::size(kOurs) - 1) == 0) continue;
             vars.push_back(v);
         }
         FreeEnvironmentStringsW(block);

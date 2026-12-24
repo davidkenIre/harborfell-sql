@@ -51,7 +51,7 @@ const char* AccessWords(assistant::Access a) {
 
 std::string ListConnections(const std::vector<Connection>& list) {
     if (list.empty())
-        return "No connection is switched on for AI agents. In Ironbark SQL, open Connections, pick a connection and turn on "
+        return "No connection is switched on for AI agents. In Harborfell SQL, open Connections, pick a connection and turn on "
                "\"Other AI agents (MCP)\".";
     std::string s = "Connections switched on for AI agents (pass the name as \"connection\"):\n";
     for (const auto& c : list) {
@@ -77,7 +77,7 @@ Value Tools() {
         Value tool = Value::MakeObject();
         tool["name"] = "list_connections";
         tool["description"] =
-            "The Ironbark SQL connections the user has switched on for AI agents: name, engine, environment and what may be "
+            "The Harborfell SQL connections the user has switched on for AI agents: name, engine, environment and what may be "
             "read. Call this first: every other tool takes one of these names as \"connection\".";
         tool["inputSchema"] = std::move(schema);
         out.Push(std::move(tool));
@@ -133,11 +133,11 @@ std::string Handle(const std::string& line, Backend* backend) {
         result["capabilities"] = std::move(caps);
         Value info = Value::MakeObject();
         info["name"] = kServerName;
-        info["title"] = "Ironbark SQL";
+        info["title"] = "Harborfell SQL";
         info["version"] = "1";
         result["serverInfo"] = std::move(info);
         result["instructions"] =
-            "Reads the databases the user has switched on for AI agents in Ironbark SQL. Start with list_connections. All "
+            "Reads the databases the user has switched on for AI agents in Harborfell SQL. Start with list_connections. All "
             "tools are read only; at most 50 rows come back from a query.";
         return json::Dump(Reply(id, std::move(result)));
     }
@@ -156,7 +156,7 @@ std::string Handle(const std::string& line, Backend* backend) {
     call.input = params.Get("arguments");
     if (!call.input.IsObject()) call.input = Value::MakeObject();
     if (!backend)
-        return json::Dump(Reply(id, ToolText("Ironbark SQL isn't running. Ask the user to start it (the connections and their "
+        return json::Dump(Reply(id, ToolText("Harborfell SQL isn't running. Ask the user to start it (the connections and their "
                                              "settings are there), then try again.",
                                              true)));
     // The backend throws, with words for the agent, when the app can't be reached.

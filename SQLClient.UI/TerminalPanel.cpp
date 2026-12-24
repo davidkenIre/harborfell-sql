@@ -254,7 +254,7 @@ void App::OpenConnectedClient(const sqc::ConnectionProfile& given, std::wstring 
         if (path = FindProgram(p); !path.empty()) break;
     if (path.empty()) {
         ShowMessage(launch.clientName + L" isn't installed",
-                    L"Ironbark SQL looks for " + launch.programs.front() + L" on PATH, and didn't find it there.");
+                    L"Harborfell SQL looks for " + launch.programs.front() + L" on PATH, and didn't find it there.");
         return;
     }
     auto start = [this, profile, launch, path, thenRun] {
@@ -285,7 +285,7 @@ void App::OpenConnectedClient(const sqc::ConnectionProfile& given, std::wstring 
     if (!confirmed && settings.confirmProduction && profile.environment == sqc::Environment::Production) {
         Confirm(L"Open a terminal on Production?",
                 launch.clientName + L" will be logged in to " + profile.name +
-                    L", a Production connection.\n\nWhat you type there runs at once: Ironbark SQL can't ask before a change, "
+                    L", a Production connection.\n\nWhat you type there runs at once: Harborfell SQL can't ask before a change, "
                     L"as it does in the editor.",
                 L"Open", true, start);
         return;
@@ -1117,7 +1117,7 @@ void App::RunTabInClient() {
     } else {
         wchar_t temp[MAX_PATH] = {};
         GetTempPathW(MAX_PATH, temp);
-        const std::wstring dir = std::wstring(temp) + L"IronbarkSQL";
+        const std::wstring dir = std::wstring(temp) + L"HarborfellSQL";
         CreateDirectoryW(dir.c_str(), nullptr);
         std::wstring name = d->title.empty() ? L"script" : d->title;
         for (auto& ch : name)

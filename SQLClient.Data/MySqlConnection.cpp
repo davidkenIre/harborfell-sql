@@ -230,7 +230,7 @@ MYSQL* MySqlConnection::Connect() const {
     // Issue #56: this app's connections, told apart on the Monitor pages by this attribute.
     const std::string tag = ThisAppTag();
     mysql_optionsv(h, MYSQL_OPT_CONNECT_ATTR_ADD, "program_name", kAppModule);
-    mysql_optionsv(h, MYSQL_OPT_CONNECT_ATTR_ADD, "ironbark_instance", tag.c_str());
+    mysql_optionsv(h, MYSQL_OPT_CONNECT_ATTR_ADD, "harborfell_instance", tag.c_str());
 
     const std::string host = Narrow(profile_.host.empty() ? L"localhost" : profile_.host);
     const std::string user = Narrow(profile_.user), password = Narrow(profile_.password), schema = Narrow(profile_.schema);
@@ -736,10 +736,10 @@ std::vector<DetailQuery> MySqlConnection::DetailQueries(const ObjectInfo& o, Det
 // Issue #48. Without the PROCESS privilege MySQL shows a login only its own threads and
 // transactions, which is still the right answer for that login, so no error to explain.
 std::vector<DetailQuery> MySqlConnection::MonitorQueries(MonitorView view) {
-    // Issue #56: "This app" marks this process's own connections (their ironbark_instance
+    // Issue #56: "This app" marks this process's own connections (their harborfell_instance
     // attribute); the monitor's own connection, busy running this very query, is left out.
     const std::string mine = "(SELECT 'Yes' FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = %"
-                             " AND a.ATTR_NAME = 'ironbark_instance' AND a.ATTR_VALUE = " + ThisAppTagLiteral() + " LIMIT 1)";
+                             " AND a.ATTR_NAME = 'harborfell_instance' AND a.ATTR_VALUE = " + ThisAppTagLiteral() + " LIMIT 1)";
     auto mineOf = [&](const std::string& id) {
         std::string s = mine;
         s.replace(s.find('%'), 1, id);

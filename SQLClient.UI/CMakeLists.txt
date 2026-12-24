@@ -34,6 +34,7 @@ add_executable(SQLClient.UI WIN32
     Menus.cpp
     FileLog.cpp
     FileLog.h
+    FormerName.cpp FormerName.h
     Graphics.cpp Graphics.h
     HistoryPage.cpp
     MonitorPage.cpp

@@ -10,6 +10,7 @@ add_executable(SQLClient.Tests
     InstanceTests.cpp
     TerminalTests.cpp
     UpdateTests.cpp
+    FormerNameTests.cpp ../SQLClient.UI/FormerName.cpp
     TestMySqlServer.cpp TestMySqlServer.h)
 target_link_libraries(SQLClient.Tests PRIVATE SQLClient.Core SQLClient.Data sqlite3)
 

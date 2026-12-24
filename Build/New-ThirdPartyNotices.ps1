@@ -36,9 +36,9 @@ function Licence([string]$relative) {
 }
 $rule = '=' * 78
 $text = @"
-Ironbark SQL - third-party notices
+Harborfell SQL - third-party notices
 
-Ironbark SQL is released under the MIT licence (LICENSE.txt). It includes the following
+Harborfell SQL is released under the MIT licence (LICENSE.txt). It includes the following
 libraries, each under its own licence, reproduced below.
 
   1. MariaDB Connector/C $mariadb - GNU Lesser General Public License 2.1
@@ -49,9 +49,9 @@ $rule
 1. MariaDB Connector/C $mariadb
    https://github.com/mariadb-corporation/mariadb-connector-c
 
-Ironbark SQL links MariaDB Connector/C statically. Its source is available from the address
-above (tag v$mariadb), and Ironbark SQL's own source and build scripts, which let you rebuild
-the app against a modified copy of the library, are at https://github.com/davidkenIre/ironbark-sql.
+Harborfell SQL links MariaDB Connector/C statically. Its source is available from the address
+above (tag v$mariadb), and Harborfell SQL's own source and build scripts, which let you rebuild
+the app against a modified copy of the library, are at https://github.com/davidkenIre/harborfell-sql.
 $rule
 
 $(Licence 'mariadbcc-src\COPYING.LIB')

@@ -36,13 +36,13 @@ using DiffState = code::ExportDifference::State;
 
 namespace {
 
-// %TEMP%\IronbarkSQL\Export: holds one folder per running copy of the app.
+// %TEMP%\HarborfellSQL\Export: holds one folder per running copy of the app.
 std::wstring ExportParent() {
     wchar_t buf[MAX_PATH + 1];
     const DWORD n = GetTempPathW(MAX_PATH + 1, buf);
     std::wstring root = n > 0 && n <= MAX_PATH ? std::wstring(buf, n) : std::wstring(L".\\");
     if (root.back() != L'\\') root += L'\\';
-    return root + L"IronbarkSQL\\Export";
+    return root + L"HarborfellSQL\\Export";
 }
 
 // ExportParent()\<process id>: per process, so two copies never clear each other's export.

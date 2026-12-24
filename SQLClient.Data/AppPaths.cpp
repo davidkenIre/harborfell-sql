@@ -32,7 +32,7 @@ std::wstring ProfileName() {
 const std::wstring& ProfileSuffix() {
     static const std::wstring suffix = [] {
         wchar_t buf[64];
-        const DWORD n = GetEnvironmentVariableW(L"IRONBARK_SQL_PROFILE", buf, 64);
+        const DWORD n = GetEnvironmentVariableW(L"HARBORFELL_SQL_PROFILE", buf, 64);
         if (n == 0 || n >= 64) return std::wstring();
         const std::wstring name(buf, n);
         return ValidProfileName(name) ? L"-" + name : std::wstring();
@@ -40,12 +40,12 @@ const std::wstring& ProfileSuffix() {
     return suffix;
 }
 
-std::wstring SettingsKey() { return L"Software\\IronbarkSQL" + ProfileSuffix(); }
+std::wstring SettingsKey() { return L"Software\\HarborfellSQL" + ProfileSuffix(); }
 
 std::wstring LocalDataFolder() {
     std::wstring dir = KnownFolder(FOLDERID_LocalAppData);
     if (dir.empty()) return {};
-    dir += L"\\IronbarkSQL" + ProfileSuffix();
+    dir += L"\\HarborfellSQL" + ProfileSuffix();
     SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
     return dir;
 }
@@ -53,7 +53,7 @@ std::wstring LocalDataFolder() {
 std::wstring SharedDataFolder() {
     std::wstring dir = KnownFolder(FOLDERID_ProgramData);
     if (dir.empty()) return {};
-    return dir + L"\\IronbarkSQL" + ProfileSuffix();
+    return dir + L"\\HarborfellSQL" + ProfileSuffix();
 }
 
 }  // namespace sqc

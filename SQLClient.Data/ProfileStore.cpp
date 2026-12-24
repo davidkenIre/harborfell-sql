@@ -53,7 +53,7 @@ void Encrypt(HKEY key, const std::wstring& password, const wchar_t* value = L"Pa
     DATA_BLOB in{static_cast<DWORD>(password.size() * sizeof(wchar_t)),
                  reinterpret_cast<BYTE*>(const_cast<wchar_t*>(password.data()))};
     DATA_BLOB out{};
-    if (!CryptProtectData(&in, L"Ironbark SQL connection", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
+    if (!CryptProtectData(&in, L"Harborfell SQL connection", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
         return;
     RegSetValueExW(key, value, 0, REG_BINARY, out.pbData, out.cbData);
     LocalFree(out.pbData);

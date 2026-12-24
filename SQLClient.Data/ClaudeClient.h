@@ -49,7 +49,7 @@ private:
 // Returns the HTTP status, or 0 with `message` set when the API could not be reached.
 int TestApiKey(const std::wstring& apiKey, std::wstring& message);
 
-// The API key, DPAPI-encrypted for the Windows user in HKCU\Software\IronbarkSQL
+// The API key, DPAPI-encrypted for the Windows user in HKCU\Software\HarborfellSQL
 // (AssistantKey), as saved connection passwords are. Never shown again once saved.
 std::wstring LoadApiKey();
 void SaveApiKey(const std::wstring& key);

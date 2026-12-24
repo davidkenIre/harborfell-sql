@@ -18,9 +18,9 @@ namespace sqc::update {
 // copy carried, and one no copy outside that network could reach. A constant, as in Accounts:
 // the address is fixed by convention, not something that varies per machine. A folder holding
 // a latest.json can still be named instead, for testing (SQC_UPDATE_ROOT, SelfUpdate.cpp).
-inline constexpr wchar_t kUpdateSite[] = L"https://ironbarksql.com/";
+inline constexpr wchar_t kUpdateSite[] = L"https://harborfell.com/";
 
-// latest.json: {"Version":"1.0.1","File":"files/1.0.1/IronbarkSQL-1.0.1.msi","Sha256":"..."}.
+// latest.json: {"Version":"1.0.1","File":"files/1.0.1/HarborfellSQL-1.0.1.msi","Sha256":"..."}.
 // File is relative to where latest.json was found (the site, or the folder), forward slashes.
 struct Manifest {
     std::wstring version;

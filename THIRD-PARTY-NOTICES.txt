@@ -1,6 +1,6 @@
-Ironbark SQL - third-party notices
+Harborfell SQL - third-party notices
 
-Ironbark SQL is released under the MIT licence (LICENSE.txt). It includes the following
+Harborfell SQL is released under the MIT licence (LICENSE.txt). It includes the following
 libraries, each under its own licence, reproduced below.
 
   1. MariaDB Connector/C 3.4.8 - GNU Lesser General Public License 2.1
@@ -11,9 +11,9 @@ libraries, each under its own licence, reproduced below.
 1. MariaDB Connector/C 3.4.8
    https://github.com/mariadb-corporation/mariadb-connector-c
 
-Ironbark SQL links MariaDB Connector/C statically. Its source is available from the address
-above (tag v3.4.8), and Ironbark SQL's own source and build scripts, which let you rebuild
-the app against a modified copy of the library, are at https://github.com/davidkenIre/ironbark-sql.
+Harborfell SQL links MariaDB Connector/C statically. Its source is available from the address
+above (tag v3.4.8), and Harborfell SQL's own source and build scripts, which let you rebuild
+the app against a modified copy of the library, are at https://github.com/davidkenIre/harborfell-sql.
 ==============================================================================
 
                   GNU LESSER GENERAL PUBLIC LICENSE

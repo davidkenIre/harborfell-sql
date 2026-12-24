@@ -176,7 +176,7 @@ TEST(SettingsProfileNamesArePlain) {
     CHECK(ValidProfileName(L"screenshots") && ValidProfileName(L"demo-2") && ValidProfileName(L"A1"));
     CHECK(!ValidProfileName(L"") && !ValidProfileName(L"..\\x") && !ValidProfileName(L"a b") && !ValidProfileName(L"a/b"));
     CHECK(!ValidProfileName(std::wstring(33, L'a')));
-    CHECK(sqc::ProfileSuffix().empty() && sqc::SettingsKey() == L"Software\\IronbarkSQL" && sqc::ProfileName().empty());
+    CHECK(sqc::ProfileSuffix().empty() && sqc::SettingsKey() == L"Software\\HarborfellSQL" && sqc::ProfileName().empty());
 }
 
 TEST(SqliteBindsVariables) {
@@ -602,7 +602,7 @@ TEST(SessionAnswersAssistantToolCalls) {
 // --- Stores --------------------------------------------------------------------------------
 
 TEST(ProfilesRoundTripWithEncryptedPassword) {
-    const std::wstring key = L"Software\\IronbarkSQL-Tests\\" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring key = L"Software\\HarborfellSQL-Tests\\" + std::to_wstring(GetCurrentProcessId());
     ProfileStore store(key);
     ConnectionProfile p;
     p.name = L"Dev";
@@ -615,7 +615,7 @@ TEST(ProfilesRoundTripWithEncryptedPassword) {
     CHECK(!p.id.empty());
     const auto loaded = store.Load();
     RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
-    RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\IronbarkSQL-Tests");  // only if empty
+    RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\HarborfellSQL-Tests");  // only if empty
     CHECK_EQ(loaded.size(), 1u);
     CHECK(loaded[0].password == p.password);
     CHECK(loaded[0].port == 3307);
@@ -625,7 +625,7 @@ TEST(ProfilesRoundTripWithEncryptedPassword) {
 // Issue #116: engine 3 used to read back as MySQL, so a saved SQL Server connection and its
 // instance became MySQL ones on the next start. Unnamed instances get unique automatic names.
 TEST(SqlServerProfilesAndInstancesReloadAsSqlServer) {
-    const std::wstring key = L"Software\\IronbarkSQL-Tests\\" + std::to_wstring(GetCurrentProcessId()) + L"-mssql";
+    const std::wstring key = L"Software\\HarborfellSQL-Tests\\" + std::to_wstring(GetCurrentProcessId()) + L"-mssql";
     ProfileStore store(key);
     InstanceProfile inst;
     inst.engine = EngineKind::SqlServer;
@@ -645,7 +645,7 @@ TEST(SqlServerProfilesAndInstancesReloadAsSqlServer) {
     const auto loaded = store.Load();
     const auto instances = store.LoadInstances();
     RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
-    RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\IronbarkSQL-Tests");
+    RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\HarborfellSQL-Tests");
     CHECK_EQ(loaded.size(), 1u);
     CHECK(loaded[0].engine == EngineKind::SqlServer);
     CHECK_EQ(instances.size(), 2u);
@@ -658,7 +658,7 @@ TEST(SqlServerProfilesAndInstancesReloadAsSqlServer) {
 // on load, the git folder moves onto the instance, and saving the instance keeps the copies on
 // its connections - which an older version of the app reads - in step.
 TEST(ProfilesSavedBeforeInstancesAreGroupedOnLoad) {
-    const std::wstring root = L"Software\\IronbarkSQL-Tests\\" + std::to_wstring(GetCurrentProcessId()) + L"-inst";
+    const std::wstring root = L"Software\\HarborfellSQL-Tests\\" + std::to_wstring(GetCurrentProcessId()) + L"-inst";
     auto writeLegacy = [&root](const wchar_t* id, const wchar_t* user, const wchar_t* git) {
         HKEY key = nullptr;
         RegCreateKeyExW(HKEY_CURRENT_USER, (root + L"\\Connections\\" + id).c_str(), 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr);
@@ -711,7 +711,7 @@ TEST(ProfilesSavedBeforeInstancesAreGroupedOnLoad) {
     CHECK(third.gitFolder == L"D:\\code\\dbserver");
     CHECK_EQ(store.LoadInstances().size(), 1u);
     RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
-    RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\IronbarkSQL-Tests");
+    RegDeleteKeyW(HKEY_CURRENT_USER, L"Software\\HarborfellSQL-Tests");
 }
 
 TEST(HistoryRecordsAndFilters) {
@@ -2693,7 +2693,7 @@ TEST(McpHostServesOnlySwitchedOnConnections) {
 
 // Issue #94: SSH settings are kept with the instance, the secret under DPAPI, never as text.
 TEST(InstanceSshSettingsRoundTripEncrypted) {
-    const std::wstring root = L"Software\\IronbarkSQL-Tests\\ssh-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring root = L"Software\\HarborfellSQL-Tests\\ssh-" + std::to_wstring(GetCurrentProcessId());
     {
         ProfileStore store(root);
         InstanceProfile i;

@@ -4,7 +4,7 @@
     path, a network share, a private IP address, a key, or a name from the deny list.
 
 .DESCRIPTION
-    Issue #102. Every installer on ironbarksql.com is public for good, and until 1.0.1 every one
+    Issue #102. Every installer on harborfell.com is public for good, and until 1.0.1 every one
     carried the build machine's profile path (from a __FILE__ in MariaDB Connector/C), the
     former product name, the release share's path and the private repo's URL. Nothing checked.
     BuildAndPackage.ps1 runs this on the exe before it is packaged, so a hit stops the release
@@ -28,7 +28,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string[]]$Path,
-    [string]$DenyListFile = (Join-Path $env:APPDATA "IronbarkSQL-Release\public-denylist.txt")
+    [string]$DenyListFile = (Join-Path $env:APPDATA "HarborfellSQL-Release\public-denylist.txt")
 )
 
 $ErrorActionPreference = "Stop"

@@ -1,4 +1,4 @@
--- Ironbark SQL: Oracle test schema (issue #21)
+-- Harborfell SQL: Oracle test schema (issue #21)
 --
 -- Builds a full set of test objects and data in the schema you connect as, for
 -- trying the app by hand: the grid (every common type, nulls, Unicode, long and

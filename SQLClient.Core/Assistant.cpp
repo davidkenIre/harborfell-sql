@@ -1010,7 +1010,7 @@ std::vector<MdSpan> ParseInline(std::wstring_view text) {
 
 std::string SystemPrompt(const Context& c) {
     std::string s =
-        "You are the assistant inside Ironbark SQL, a desktop SQL editor in the style of Toad, for MySQL, SQLite "
+        "You are the assistant inside Harborfell SQL, a desktop SQL editor in the style of Toad, for MySQL, SQLite "
         "and Oracle. You help the user write, understand, debug and tune SQL for the database they are connected to.\n\n";
     if (!c.connected) {
         s += "The user is not connected to a database at the moment, so you cannot look at any schema. Answer from "

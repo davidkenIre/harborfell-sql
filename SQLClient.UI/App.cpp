@@ -31,7 +31,7 @@ constexpr float kCaptionButtonWidth = 46;
 // (issue #102): this repository is private, so its new-issue page was a 404 for everyone else,
 // and wherever public feedback ends up (issue #101) the site can send /feedback/ there without
 // every installed copy having to change.
-constexpr wchar_t kReportIssueUrl[] = L"https://ironbarksql.com/feedback/";
+constexpr wchar_t kReportIssueUrl[] = L"https://harborfell.com/feedback/";
 const Id kSearchId = MakeId("title.search");
 
 // DWM attributes newer than some SDKs name.
@@ -169,7 +169,7 @@ bool App::CreateMainWindow(HINSTANCE instance, int show) {
     wc.hIconSm = static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
                                                 GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.lpszClassName = L"IronbarkSQL";
+    wc.lpszClassName = L"HarborfellSQL";
     RegisterClassExW(&wc);
 
     const UINT systemDpi = GetDpiForSystem();
@@ -189,7 +189,7 @@ bool App::CreateMainWindow(HINSTANCE instance, int show) {
     // work - they hang off the min/max boxes and the thick frame, which stay. Only the
     // Alt+Space menu goes, which the app never offered. (Rejected: dropping our buttons for
     // Windows' own - their size and hover would not match the title bar's height or theme.)
-    hwnd_ = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, wc.lpszClassName, L"Ironbark SQL", WS_OVERLAPPEDWINDOW & ~WS_SYSMENU, x, y, w, h,
+    hwnd_ = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, wc.lpszClassName, L"Harborfell SQL", WS_OVERLAPPEDWINDOW & ~WS_SYSMENU, x, y, w, h,
                             nullptr, nullptr, instance, this);
     if (!hwnd_) return false;
 
@@ -202,7 +202,7 @@ bool App::CreateMainWindow(HINSTANCE instance, int show) {
     ApplyTheme();
 
     if (!gfx_.Initialize(hwnd_) || !ui.Initialize(gfx_.DWrite())) {
-        MessageBoxW(nullptr, L"Ironbark SQL needs Direct2D, which is not available on this PC.", L"Ironbark SQL",
+        MessageBoxW(nullptr, L"Harborfell SQL needs Direct2D, which is not available on this PC.", L"Harborfell SQL",
                     MB_ICONERROR);
         return false;
     }
@@ -966,7 +966,7 @@ void App::PaintTitleBar(float w) {
 
     const float markX = 56;
     DrawAppMark(ui, markX, kTitleBarHeight / 2 - 8, 16);
-    const wchar_t* title = L"Ironbark SQL";
+    const wchar_t* title = L"Harborfell SQL";
     const float titleW = ui.Measure(title, Font::Caption);
     ui.Text(title, D2D1::RectF(markX + 28, 0, markX + 28 + titleW + 4, kTitleBarHeight), Font::Caption,
             active_ ? t.text : t.textTertiary);

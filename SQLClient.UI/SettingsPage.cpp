@@ -436,7 +436,7 @@ void PaintSettingsPage(App& app, const Rect& c) {
 
     auto about = [&] {
         card(L"About", L"this copy, and what it keeps");
-        row(L'\uE946', L"Ironbark SQL", std::wstring(L"Version ") + AppVersion() + L"  \u00B7  MySQL, SQLite, Oracle and SQL Server", 0,
+        row(L'\uE946', L"Harborfell SQL", std::wstring(L"Version ") + AppVersion() + L"  \u00B7  MySQL, SQLite, Oracle and SQL Server", 0,
             nullptr);
         // Issue #132. Checked at each start; Never makes no request at all.
         row(L'\uE895', L"Updates", L"Offer every build, new minor or major versions, major versions only, or never check", 300,

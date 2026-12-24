@@ -356,7 +356,7 @@ the row cap and switching read-only mode off again:
 
 ### Settings and privacy (issue #15)
 
-- **The key** is `AssistantKey` in `HKCU\Software\IronbarkSQL`,
+- **The key** is `AssistantKey` in `HKCU\Software\HarborfellSQL`,
   DPAPI-encrypted the same way as connection passwords.
   - It is read from the registry for each request rather than kept in
     memory.
@@ -576,7 +576,7 @@ If a scoped block removes the workspace that was on screen (adoption, below),
 the scope doesn't restore a dangling pointer.
 
 **Tabs on disk.** Each connection's tabs are saved in
-`%LOCALAPPDATA%\IronbarkSQL\Tabs\<profile id>\`.
+`%LOCALAPPDATA%\HarborfellSQL\Tabs\<profile id>\`.
 
 The unconnected workspace's tabs stay directly in `Tabs\`, which is where every
 tab was saved before this change. An existing install's tabs therefore come back
@@ -711,7 +711,7 @@ needed the git folder set, and could disagree about it. An instance is now the
 server, and owns the address and the git folder; a connection is a login on an
 instance.
 
-**Storage.** Instances live under `HKCU\Software\IronbarkSQL\Instances\{guid}`.
+**Storage.** Instances live under `HKCU\Software\HarborfellSQL\Instances\{guid}`.
 A connection stores its instance's id in an `Instance` value. It also keeps
 writing its own Engine, Host, Port, Service, File and GitFolder, copied from
 the instance on every save and rewritten on every connection when the instance
@@ -822,7 +822,7 @@ into the git folder. Two things were wrong with that:
   database's drift and the user's own edits came out as one list.
 
 Now the export goes to a temporary folder
-(`%TEMP%\IronbarkSQL\Export\<pid>\<n>`), the page compares that with the
+(`%TEMP%\HarborfellSQL\Export\<pid>\<n>`), the page compares that with the
 branch, and only ticked differences are copied in.
 
 - **What it's compared with: the branch's commit, not the working copy.** The
@@ -973,7 +973,7 @@ app that bought nothing: its settings, tabs and logs are all per user already
 per machine.
 
 - **Package.wxs.** `Scope="perUser"`, installing to
-  `%LOCALAPPDATA%\Programs\Ironbark SQL`, where per-user desktop apps go
+  `%LOCALAPPDATA%\Programs\Harborfell SQL`, where per-user desktop apps go
   (VS Code's user installer, among others). In a user's profile, Windows
   Installer wants an HKCU value as each component's key path (ICE38) and a
   `RemoveFolder` for each folder created (ICE64), so the exe is no longer its
@@ -1607,7 +1607,7 @@ also says whether the transaction now holds uncommitted changes or locks.
 Issue #69 treated Production as "every change asks". The user's rule is stronger: the
 assistant never changes a Production database. Changes reach Production only as
 change-request scripts in git (issue #71), deployed by their own DevOps runner with SQL*Plus,
-independent of Ironbark.
+independent of Harborfell.
 
 So `EffectiveAccess` caps Full access at Schema and data while the profile is Production. The
 change tools are then never offered there, and the connect dialog offers only three levels.
@@ -1758,7 +1758,7 @@ the Instances page (Manage instances..., Source control's Instance settings) sti
 unchanged, landing on the tab. A tab component that owned both pages was considered and
 dropped, because it would have rewired both pages for no visible gain.
 
-`Navigate` remembers the tab in `HKCU\Software\IronbarkSQL\ConnectionsTab`, whatever way it
+`Navigate` remembers the tab in `HKCU\Software\HarborfellSQL\ConnectionsTab`, whatever way it
 was reached: tab, menu or link. With nothing stored it is Instances, as asked. The menu entry
 and the app's start open the remembered tab. The start still prepares the connection form,
 so a click on the Connections tab finds it ready. Explicit "connect" routes (the title bar's
@@ -1838,7 +1838,7 @@ doesn't hide them.
 - `QuoteArgument` (the CommandLineToArgvW rules, tested) is there for #38, which builds
   logins.
 
-The user's profiles are stored in `HKCU\Software\IronbarkSQL\TerminalProfiles\1, \2...`, in
+The user's profiles are stored in `HKCU\Software\HarborfellSQL\TerminalProfiles\1, \2...`, in
 the order added. They are rewritten whole on each save, so removing one leaves no gap. They
 are saved separately from the other settings because Settings edits them a keystroke at a
 time.
@@ -1846,7 +1846,7 @@ time.
 A slip worth recording: the key path was written through a Perl edit script, and Perl's
 `q~...~` quoting turns a doubled backslash into one. The C++ string then held `\I` and `\T`,
 which MSVC reads as plain letters, so the profiles went to a stray key,
-`HKCU\SoftwareIronbarkSQLTerminalProfiles` (found and deleted when the screen test showed
+`HKCU\SoftwareHarborfellSQLTerminalProfiles` (found and deleted when the screen test showed
 nothing saved). Check backslashes in edits made that way.
 
 ## A client logged in to the connection (2026-12-22, issue #38)
@@ -1912,7 +1912,7 @@ scripts that need it (SET, SPOOL, @ in SQL*Plus; DELIMITER, SOURCE in mysql).
 
 **Which file.** A saved, unchanged tab runs from its own path, so the script's relative
 includes (`@@` in SQL*Plus) resolve from its folder. A tab with unsaved changes runs from a
-copy in `%TEMP%\IronbarkSQL`. Running the saved file would run something other than what is
+copy in `%TEMP%\HarborfellSQL`. Running the saved file would run something other than what is
 on screen, and saving it unasked would change a file in the user's repository.
 
 **When to type it.** The command waits for the client's prompt (`IsClientPrompt`: `SQL>`,
@@ -1940,14 +1940,14 @@ connection this app had open looked like anyone else's, as did the user locks (`
 sessions held. You could not tell.
 
 **How a connection is known to be ours.** Each process makes one tag,
-"Ironbark SQL <pid>@<COMPUTERNAME>" (`ThisAppTag`, Engines.cpp), and every connection carries it:
+"Harborfell SQL <pid>@<COMPUTERNAME>" (`ThisAppTag`, Engines.cpp), and every connection carries it:
 
-- Oracle: `dpiConn_setClientInfo` right after connecting; `dpiConn_setModule` to "Ironbark SQL".
+- Oracle: `dpiConn_setClientInfo` right after connecting; `dpiConn_setModule` to "Harborfell SQL".
   Both ride on the next round trip, which is the server-version call. `V$SESSION.CLIENT_INFO`
   then matches the tag exactly. `PROGRAM` was rejected: it is the exe name, the same for two
   copies of the app on one machine and for nothing set by us.
 - MySQL/MariaDB: connection attributes (`MYSQL_OPT_CONNECT_ATTR_ADD`): `program_name` and
-  `ironbark_instance`. They are read from `performance_schema.session_connect_attrs`, which
+  `harborfell_instance`. They are read from `performance_schema.session_connect_attrs`, which
   is off on some servers; the sessions query with the attribute subquery is tried first, then
   the same columns without it, then `SHOW FULL PROCESSLIST` (the existing `RunFirst` chain).
 - The pid and computer are both in it so two copies of the app, or the same login from two
@@ -2206,7 +2206,7 @@ assignment (`T(3).A := 99;`, checked on screen).
 
 ## Nothing internal in a public build (2026-12-22, issue #102)
 
-Once the installers went on ironbarksql.com, a review extracted all 31 of them (`msiexec /a`,
+Once the installers went on harborfell.com, a review extracted all 31 of them (`msiexec /a`,
 no install) and read every string in the exe, as ASCII and as UTF-16. None had a credential,
 key, hostname or IP address. All of them did have:
 
@@ -2218,7 +2218,7 @@ key, hostname or IP address. All of them did have:
 - **The former product name**, from FormerName.cpp (the settings move of issue #60). It is
   deleted, with its tests. Copies older than 0.1.16 now need 1.0.0 as a stepping stone.
 - **The release share's path**, the update check's root. The check now reads
-  `https://ironbarksql.com/latest.json` with WinHTTP, and downloads the installer from the site.
+  `https://harborfell.com/latest.json` with WinHTTP, and downloads the installer from the site.
   - From the internet the manifest's SHA-256 is required. TLS proves which server answered,
     not what that server was given; the checksum is what ties the file to the release.
   - `File` must be a plain relative path on the site (`update::InstallerUrl`: letters, digits
@@ -2226,7 +2226,7 @@ key, hostname or IP address. All of them did have:
   - `SQC_UPDATE_ROOT` still names a folder for testing. It is an environment variable rather
     than a setting, so no path is ever compiled in.
   - The site uploads `latest.json` last, uncached, after the installer it names.
-- **The private repo's URL**, from Report an Issue. It is now `https://ironbarksql.com/feedback/`,
+- **The private repo's URL**, from Report an Issue. It is now `https://harborfell.com/feedback/`,
   so issue #101's choice of tracker only changes a page.
 - **The owner's schema name**, as the example in the assistant's tool descriptions. It is now
   `SALES`.
@@ -2235,7 +2235,7 @@ key, hostname or IP address. All of them did have:
 and on the MSI (before archiving), and a hit stops the release.
 - Its generic patterns (profile paths, UNC shares, private IPs, key material, the private repo)
   are safe to keep in source.
-- The internal names live in `%APPDATA%\IronbarkSQL-Release\public-denylist.txt`, outside the
+- The internal names live in `%APPDATA%\HarborfellSQL-Release\public-denylist.txt`, outside the
   repo, so the list doesn't itself publish what it protects.
 
 Two patterns were dropped after false hits:
@@ -2307,7 +2307,7 @@ the user switches on for them, using the in-app assistant's read-only tools.
   API, so everything goes through its command line, environment and exit.
 - **Passwords go through SSH_ASKPASS.** ssh runs this same exe (UI or tests),
   forced with `SSH_ASKPASS_REQUIRE=force`. `RunSshAskpassIfAsked` at the top of
-  every `main` answers from `IRONBARK_SSH_SECRET`. That is the secret encrypted
+  every `main` answers from `HARBORFELL_SSH_SECRET`. That is the secret encrypted
   with DPAPI for this user, so ssh's environment never holds it as plain text.
   The helper answers only a prompt that mentions a password or passphrase, and
   never a yes/no host-key question. Verified against dbserver: ssh logs
@@ -2680,9 +2680,9 @@ two narrow columns that did not explain themselves.
 
 ## Settings profiles (2026-12-24, issue #131)
 
-`IRONBARK_SQL_PROFILE=<name>` runs the app against
-`HKCU\Software\IronbarkSQL-<name>`, `%LOCALAPPDATA%\IronbarkSQL-<name>` and
-`%ProgramData%\IronbarkSQL-<name>`.
+`HARBORFELL_SQL_PROFILE=<name>` runs the app against
+`HKCU\Software\HarborfellSQL-<name>`, `%LOCALAPPDATA%\HarborfellSQL-<name>` and
+`%ProgramData%\HarborfellSQL-<name>`.
 
 - **Why.** The website's screenshots needed a copy showing only a demo
   connection, taken while the everyday copy was running.
@@ -2725,7 +2725,7 @@ projects, built by CI from their public repository. Decided with the owner:
   `THIRD-PARTY-NOTICES.txt` is generated from the fetched libraries' licence files, not typed.
 - **Snapshots, not history.** The 272 private commits name the house servers, the owner's
   schema, the release share and the former name all the way through. Rewriting them was not
-  worth the risk of missing one. So `davidkenIre/ironbark-sql` starts from one scrubbed
+  worth the risk of missing one. So `davidkenIre/harborfell-sql` starts from one scrubbed
   commit, and `Build\Publish-Source.ps1` adds one per release. Work, issues and history stay
   in the private repository. Issue numbers in comments are therefore the private tracker's.
 - **The scrub.** House server names, the owner's schema and test login and the owner's
@@ -2734,7 +2734,7 @@ projects, built by CI from their public repository. Decided with the owner:
   (`SALES`, `shop`, `branch`) already meant something in the same tests. A plain `\b` rename
   missed `01_DKEN_DDL.sql`, because `_` is a word character; the tests caught one such case.
   The release share is no longer in the source: `-ArchiveRoot` defaults to a path read from
-  `%APPDATA%\IronbarkSQL-Release\archive-root.txt`, beside the deny list.
+  `%APPDATA%\HarborfellSQL-Release\archive-root.txt`, beside the deny list.
 - **One guard.** `Test-PublicBinary.ps1` now takes many files, and `Publish-Source.ps1` runs
   it over every exported file. Running it on source found false positives the binary scan
   never meets: escaped backslashes inside words looked like network shares (the pattern now
@@ -2752,3 +2752,63 @@ starts, so no request is made at all. That came forward from "later" because of 
 (#61): SignPath's terms ask that software sending anything to a server the user did not choose
 say so in its privacy statement and let the user turn it off. The update check is the only such
 request. The assistant talks only to the API whose key the user entered.
+
+## Renamed to Harborfell SQL (2026-12-24, issue #136)
+
+"Ironbark" turned out to be an established software name: Ironbark Software (an ERP vendor,
+Brisbane, since the 1980s) and several other Ironbark companies. The new name was picked before
+the code signing application (#61), which is filed under the product's name.
+
+**Choosing it.** Candidates went through, in order: the plain `.com` unregistered (the .com
+registry's own RDAP, `rdap.verisign.com/com/v1/domain/<name>`, a 404 meaning free); the GitHub
+user name and repository search; npm, NuGet, PyPI and crates.io; other domains; then web
+searches for any product, company or trade mark. Real words (Sextant, Capstan) and short
+invented ones (Kelvo, Tavlo, Querra) all had a taken `.com`, and most had software of the same
+name - Querra was a macOS database client. Compounds of two real words were the only names
+that passed everything. The domain is `harborfell.com`; the product is Harborfell SQL.
+
+**The move.** `FormerName.cpp` is back, from the first rename (#60, deleted in #102), naming
+the old key and folders:
+- `HKCU\Software\IronbarkSQL` is merged into `HarborfellSQL` and deleted, exactly as before.
+- Two folders now: `%LOCALAPPDATA%\IronbarkSQL` (tabs, history, known_hosts) and the log folder
+  `%ProgramData%\IronbarkSQL`. Each moves in one rename if it can, else entry by entry.
+- It follows the profile suffix: `IronbarkSQL-x` moves to `HarborfellSQL-x` for a copy run with
+  `HARBORFELL_SQL_PROFILE=x`.
+- It runs before the log's first write, so the log folder can still move in one rename; its
+  report is logged straight after the "starting" line.
+
+**Renamed with it.**
+- The profile variable is `HARBORFELL_SQL_PROFILE`; the SSH askpass variables are
+  `HARBORFELL_SSH_*`.
+- The MySQL connection attribute is now `harborfell_instance`. It only marks this process's own
+  connections, so old and new copies never needed to recognise each other's.
+- The MCP pipe is `HarborfellSQL-mcp-<SID>`, and the server name `harborfell-sql`.
+- The installer has new component GUIDs, because their key paths moved. The UpgradeCode is the
+  same through both renames, so 1.1 upgrades in place.
+- The install folder is `Programs\Harborfell SQL`. An AI agent set up with the old exe's path
+  for `--mcp` has to be pointed at the new one once.
+- The update check and Report an Issue use `harborfell.com`.
+
+**The first update.** A 1.1 copy updates itself with a watcher script that waits for its own
+exe, `Programs\Ironbark SQL\SQLClient.UI.exe`, to report the new version, then starts it. The
+1.2 package installs to `Programs\Harborfell SQL` and removes the old folder. So the watcher
+would give up after two minutes, and the app would stay closed after the update. Old copies
+can't be changed, so two things cover it:
+- **The package starts the app** at the end of the install, but only when it replaces Ironbark
+  SQL. AppSearch reads the old install's `InstallFolder` value before RemoveExistingProducts
+  deletes it, and that value is the condition. Later updates are reopened by the new app's own
+  watcher, as before.
+- **The app waits, up to 10 s, for the old copy to exit** before moving anything. It does this
+  only while there is something under the old name. A self-updating 1.1 copy closes only after
+  msiexec has finished, and saves its tabs and settings under the old name as it closes.
+  Moving first would leave that last save behind. Old copies are found by their image path
+  (`\Ironbark SQL\`): the exe kept its name.
+- There was no Windows Sandbox or spare user to run a real 1.1.4-to-1.2 upgrade on. The first
+  real one is the developer's own installed copy.
+
+**Found on the way.** The SSH environment filter compared a hand-counted 12 characters, the
+length of `IRONBARK_SSH`. After a plain text rename it would have matched only the first 12
+characters of `HARBORFELL_SSH`. The lengths now come from the literals.
+
+**Not renamed.** The icon is still the cut log of #80, and its notes still describe the tree.
+The CMake projects and the exe keep their working names, as before.

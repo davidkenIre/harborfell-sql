@@ -526,7 +526,7 @@ bool ZipEntry(std::string_view zip, std::string_view name, std::string& out, std
                 return false;
             }
         } else {
-            error = "The workbook uses a compression Ironbark does not read (method " + std::to_string(method) + ").";
+            error = "The workbook uses a compression Harborfell does not read (method " + std::to_string(method) + ").";
             return false;
         }
         if (out.size() != size) {

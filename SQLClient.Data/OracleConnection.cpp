@@ -17,7 +17,7 @@ namespace sqc {
 
 namespace {
 
-constexpr char kDriverName[] = "Ironbark SQL";
+constexpr char kDriverName[] = "Harborfell SQL";
 
 // One ODPI-C context for the process. Creating it is what loads oci.dll; after that it is
 // safe to share between threads (ODPI-C keeps error information per thread). If the Oracle
@@ -41,7 +41,7 @@ dpiContext* Context() {
     if (!g_context)
         throw DbError(g_contextError +
                       "\n\nOracle connections need a 64-bit Oracle Client, version 11.2 or later: install Oracle Instant Client (Basic or "
-                      "Basic Light), put its folder on PATH, then restart Ironbark SQL.");
+                      "Basic Light), put its folder on PATH, then restart Harborfell SQL.");
     return g_context;
 }
 

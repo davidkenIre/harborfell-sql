@@ -1,4 +1,4 @@
-# Contributing to Ironbark SQL
+# Contributing to Harborfell SQL
 
 Thank you for helping. Bug fixes, small improvements and fixes to the documentation are all
 welcome.
@@ -23,7 +23,7 @@ So "closed" rather than "merged" on your pull request is expected: check the not
 
 - For anything larger than a small fix, open a draft pull request early, describing what you
   plan, so we can agree on the approach before you spend much time on it. Bug reports and
-  feature requests go through [ironbarksql.com/feedback](https://ironbarksql.com/feedback/).
+  feature requests go through [harborfell.com/feedback](https://harborfell.com/feedback/).
 - Keep a pull request to one change. Small ones are reviewed sooner.
 
 ## Building and testing
@@ -51,5 +51,5 @@ please say in the pull request which server and version you tested against.
 
 ## Licence
 
-Ironbark SQL is released under the [MIT licence](LICENSE.txt). By opening a pull request, you
+Harborfell SQL is released under the [MIT licence](LICENSE.txt). By opening a pull request, you
 agree that your contribution is released under the same licence.

@@ -4,10 +4,13 @@
 
 #include <cstdlib>
 #include <exception>
+#include <string>
+#include <vector>
 
 #include "App.h"
 #include "AppVersion.h"
 #include "FileLog.h"
+#include "FormerName.h"
 #include "McpHost.h"
 #include "SshTunnel.h"
 
@@ -50,15 +53,26 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     }
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return 1;
 
+    // Issue #136: before anything reads settings or data, and before the log first writes, so
+    // the old log folder can still move in one piece. Its report is logged just below.
+    const FormerNamePaths former = RealFormerNamePaths();
+    int stillRunning = 0;
+    // 10 s: a 1.1 copy that has just updated itself closes within a second or two of msiexec
+    // finishing; longer would only delay the window for someone who left the old app open.
+    if (FormerNameHasData(former)) stillRunning = WaitForFormerCopies(10000);
+    const std::vector<std::wstring> moved = MoveFromFormerName(former);
+
     FileLog::PruneOldFiles();
-    FileLog::Write(L"Ironbark SQL %s starting", AppVersion());
+    FileLog::Write(L"Harborfell SQL %s starting", AppVersion());
+    if (stillRunning) FileLog::Write(L"%d copy(ies) of the old version still running; what they hold moves next start", stillRunning);
+    for (const std::wstring& line : moved) FileLog::Write(L"%s", line.c_str());
 
     int code = 0;
     {
         App app;
         code = app.Run(instance, show);
     }
-    FileLog::Write(L"Ironbark SQL exiting (%d)", code);
+    FileLog::Write(L"Harborfell SQL exiting (%d)", code);
     CoUninitialize();
     return code;
 }

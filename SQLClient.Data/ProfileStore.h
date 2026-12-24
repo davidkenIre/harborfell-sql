@@ -1,6 +1,6 @@
 #pragma once
 
-// Saved connections, one registry key each under HKCU\Software\IronbarkSQL\Connections
+// Saved connections, one registry key each under HKCU\Software\HarborfellSQL\Connections
 // (issue #5), and the database instances they log in to under ...\Instances (issue #23). The
 // password, when the user asks to remember it, is encrypted with DPAPI for the current Windows
 // user (CryptProtectData), so a copied registry export or another account on the machine

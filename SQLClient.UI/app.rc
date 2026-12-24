@@ -19,13 +19,13 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "Ironbark SQL"
-            VALUE "FileDescription", "Ironbark SQL"
+            VALUE "CompanyName", "Harborfell SQL"
+            VALUE "FileDescription", "Harborfell SQL"
             VALUE "FileVersion", SQC_VERSION_STRING
             VALUE "InternalName", "SQLClient.UI"
-            VALUE "LegalCopyright", "Copyright (c) 2026 The Ironbark SQL authors. MIT licence."
+            VALUE "LegalCopyright", "Copyright (c) 2026 The Harborfell SQL authors. MIT licence."
             VALUE "OriginalFilename", "SQLClient.UI.exe"
-            VALUE "ProductName", "Ironbark SQL"
+            VALUE "ProductName", "Harborfell SQL"
             VALUE "ProductVersion", SQC_VERSION_STRING
         END
     END

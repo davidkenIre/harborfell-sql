@@ -1,4 +1,4 @@
-# Builds, tests and packages Ironbark SQL on a GitHub runner (issue #134).
+# Builds, tests and packages Harborfell SQL on a GitHub runner (issue #134).
 #
 # This is the build SignPath Foundation signs (issue #61): it signs only binaries a CI system
 # built from the public repository, never ones built on a developer's machine. So it runs in
@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   build:
-    if: github.repository == 'davidkenIre/ironbark-sql'
+    if: github.repository == 'davidkenIre/harborfell-sql'
     # Visual Studio 2026, the compiler releases are built with. windows-2022's Visual Studio 2022
     # (MSVC 14.44) lacks std::regex_constants::multiline, which Find.cpp uses. GitHub is moving
     # its images to Visual Studio 2027, so this label changes when the local build moves too.
@@ -60,11 +60,11 @@ jobs:
               Where-Object { $_.FullName -match '\\Release\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $msi) { throw "No MSI built." }
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item $msi.FullName "dist\Ironbark SQL ${{ steps.version.outputs.value }}.msi"
+          Copy-Item $msi.FullName "dist\Harborfell SQL ${{ steps.version.outputs.value }}.msi"
           Copy-Item out\release\SQLClient.UI\SQLClient.UI.exe dist\
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ironbark-sql-${{ steps.version.outputs.value }}
+          name: harborfell-sql-${{ steps.version.outputs.value }}
           path: dist\
           if-no-files-found: error

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds, tests, and publishes a versioned Ironbark SQL installer.
+    Builds, tests, and publishes a versioned Harborfell SQL installer.
 
 .DESCRIPTION
     The usual release order: pin Major/Minor, clean, build and test (a failing test stops the
@@ -41,11 +41,11 @@
     listed under its Major.Minor version on the downloads page. Leave out for a build of fixes.
 
 .PARAMETER WebsiteRepo
-    The website repo's local clone. Default: ironbarksql.com beside this repo.
+    The website repo's local clone. Default: harborfell.com beside this repo.
 
 .PARAMETER ArchiveRoot
     Where each release's MSI is kept, one folder per version, with latest.json beside them.
-    Default: the folder named in %APPDATA%\IronbarkSQL-Release\archive-root.txt, the same
+    Default: the folder named in %APPDATA%\HarborfellSQL-Release\archive-root.txt, the same
     private folder as the release guard's deny list (issue #134: the source is public, and
     the owner's share path is not written into it); without that file, out\archive.
 
@@ -74,11 +74,11 @@ param(
 
     [switch]$SkipArchive,
 
-    # Issue #100: the website, which lists one row per Major.Minor (ironbarksql.com issue #1).
+    # Issue #100: the website, which lists one row per Major.Minor (harborfell.com issue #1).
     # Every build is published; a title is needed only to start a new Major.Minor.
     [string]$ReleaseTitle,
     [string[]]$ReleaseHighlights = @(),
-    [string]$WebsiteRepo = (Join-Path (Split-Path $PSScriptRoot -Parent) "..\ironbarksql.com"),
+    [string]$WebsiteRepo = (Join-Path (Split-Path $PSScriptRoot -Parent) "..\harborfell.com"),
 
     # Issue #60: further update roots that get the same installer and latest.json - e.g. the
     # update share used before the rename, so copies still reading it find this release.
@@ -163,7 +163,7 @@ $builtMsi = $builtMsi.FullName
 & "$PSScriptRoot\Test-PublicBinary.ps1" -Path $builtMsi
 
 if (-not $ArchiveRoot) {
-    $configured = Join-Path $env:APPDATA "IronbarkSQL-Release\archive-root.txt"
+    $configured = Join-Path $env:APPDATA "HarborfellSQL-Release\archive-root.txt"
     $ArchiveRoot = if (Test-Path -LiteralPath $configured) { (Get-Content -LiteralPath $configured -TotalCount 1).Trim() } else { Join-Path (Split-Path $PSScriptRoot -Parent) "out\archive" }
 }
 # Not $archiveRoot: PowerShell names ignore case, so that is $ArchiveRoot itself, and 1.1.4's
@@ -171,7 +171,7 @@ if (-not $ArchiveRoot) {
 $versionFolder = Join-Path $ArchiveRoot $versionString
 New-Item -ItemType Directory -Force -Path $versionFolder | Out-Null
 
-$archivedFileName = "Ironbark SQL.Installer.msi"
+$archivedFileName = "Harborfell SQL.Installer.msi"
 $archivedMsi = Join-Path $versionFolder $archivedFileName
 Copy-Item $builtMsi -Destination $archivedMsi -Force
 
@@ -197,7 +197,7 @@ Write-Host "Released $versionString - installer archived under $versionFolder\, 
 
 # The website (issue #100): the installer becomes a release asset of the website repo and the
 # build becomes its Major.Minor's download, with any highlights added to that version's features
-# (ironbarksql.com issue #1). Every build goes up, fixes-only ones included, so the site always
+# (harborfell.com issue #1). Every build goes up, fixes-only ones included, so the site always
 # offers the newest. The push there deploys the site. Last, and a warning rather than a failure,
 # so the release itself is complete whatever happens here - Publish-Release.ps1 can be re-run by
 # hand with the same arguments.

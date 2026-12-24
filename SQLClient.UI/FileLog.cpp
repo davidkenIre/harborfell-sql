@@ -17,7 +17,7 @@ std::mutex g_lock;
 
 std::wstring Directory() {
     std::wstring dir = sqc::SharedDataFolder();  // issue #131: the profile's folder
-    if (dir.empty()) dir = L"C:\\ProgramData\\IronbarkSQL" + sqc::ProfileSuffix();
+    if (dir.empty()) dir = L"C:\\ProgramData\\HarborfellSQL" + sqc::ProfileSuffix();
     return dir + L"\\Logs";
 }
 
@@ -44,7 +44,7 @@ void Write(const wchar_t* format, ...) noexcept {
         const std::wstring dir = Directory();
         SHCreateDirectoryExW(nullptr, dir.c_str(), nullptr);
         wchar_t name[64];
-        swprintf_s(name, L"\\ironbarksql-%04u%02u%02u.log", now.wYear, now.wMonth, now.wDay);
+        swprintf_s(name, L"\\harborfellsql-%04u%02u%02u.log", now.wYear, now.wMonth, now.wDay);
         HANDLE file = CreateFileW((dir + name).c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                                   OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE) return;
@@ -59,7 +59,7 @@ void PruneOldFiles() noexcept {
     try {
         const std::wstring dir = Directory();
         WIN32_FIND_DATAW fd;
-        HANDLE find = FindFirstFileW((dir + L"\\ironbarksql-*.log").c_str(), &fd);
+        HANDLE find = FindFirstFileW((dir + L"\\harborfellsql-*.log").c_str(), &fd);
         if (find == INVALID_HANDLE_VALUE) return;
         FILETIME nowFt;
         GetSystemTimeAsFileTime(&nowFt);

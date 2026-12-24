@@ -74,7 +74,7 @@ bool HttpsGet(const std::wstring& url, const std::function<bool(const char*, DWO
         return false;
     }
     bool ok = false;
-    HINTERNET session = WinHttpOpen(L"IronbarkSQL-Update", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+    HINTERNET session = WinHttpOpen(L"HarborfellSQL-Update", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
                                     WINHTTP_NO_PROXY_BYPASS, 0);
     HINTERNET connect = nullptr, request = nullptr;
     if (session) {
@@ -215,14 +215,14 @@ std::optional<std::string> FetchManifest(std::wstring& where, std::wstring& erro
 }
 
 // Copies the installer (override folder) or downloads it (website) to
-// %TEMP%\IronbarkSQLUpdates and checks its hash. Returns the local path, or an empty path and
+// %TEMP%\HarborfellSQLUpdates and checks its hash. Returns the local path, or an empty path and
 // the reason. Earlier versions' copies are swept first (the folder is ours alone); a stale copy
 // of this version is overwritten, never reused, since a failed earlier attempt may have left it
 // truncated.
 std::wstring StageInstaller(const update::Manifest& m, std::wstring& error) {
-    const std::wstring folder = TempPath() + L"IronbarkSQLUpdates";
+    const std::wstring folder = TempPath() + L"HarborfellSQLUpdates";
     CreateDirectoryW(folder.c_str(), nullptr);
-    const std::wstring staged = folder + L"\\IronbarkSQL-" + m.version + L".msi";
+    const std::wstring staged = folder + L"\\HarborfellSQL-" + m.version + L".msi";
     WIN32_FIND_DATAW fd;
     HANDLE find = FindFirstFileW((folder + L"\\*.msi").c_str(), &fd);
     if (find != INVALID_HANDLE_VALUE) {
@@ -517,7 +517,7 @@ bool App::OfferRemoveMachineInstall() {
     if (!FindMachineInstall(code, version)) return false;
     FileLog::Write(L"Found the per-machine install %s (%s)", version.c_str(), code.c_str());
     Confirm(L"Remove the old installation?",
-            L"Ironbark SQL " + version + L" is still installed for all users, in Program Files. This copy (" +
+            L"Harborfell SQL " + version + L" is still installed for all users, in Program Files. This copy (" +
                 AppVersion() + L") is installed just for you and updates without asking for administrator rights, "
                 L"so the old one is no longer needed, and its Start Menu entry opens the old version.\n\n"
                 L"Removing it needs administrator rights this one time. Your settings, connections and tabs aren't "
@@ -552,7 +552,7 @@ bool App::OfferRemoveMachineInstall() {
                         FileLog::Write(L"Remove old install: msiexec finished, %s", DescribeMsiExit(exit).c_str());
                         if (MsiSucceeded(exit))
                             app->ShowMessage(L"Old installation removed",
-                                             L"Ironbark SQL is now installed just for you. Its Start Menu entry opens this copy.");
+                                             L"Harborfell SQL is now installed just for you. Its Start Menu entry opens this copy.");
                         else
                             app->ShowMessage(L"Old installation not removed", L"msiexec didn't succeed (" + DescribeMsiExit(exit) +
                                                                                    L"). You can remove it from Settings > Apps.");
@@ -568,8 +568,8 @@ void App::OfferUpdate(const sqc::update::Manifest& m) {
     // Like Accounts' startup prompt: ask, never install unasked. Since issue #31 there is no UAC
     // prompt to back out at, so this is the only chance.
     Confirm(L"Update available",
-            L"Ironbark SQL " + m.version + L" is available (you have " + AppVersion() +
-                L"). Update now?\n\nIronbark SQL will close and reopen on the new version once the update finishes. "
+            L"Harborfell SQL " + m.version + L" is available (you have " + AppVersion() +
+                L"). Update now?\n\nHarborfell SQL will close and reopen on the new version once the update finishes. "
                 L"Your open tabs are kept.",
             L"Update", false, [this, m] { InstallUpdate(m); }, L"Not now");
 }
@@ -642,7 +642,7 @@ void App::RunInstaller(const std::wstring& version, const std::wstring& msi) {
             }
             app->updating_ = false;
             app->ShowMessage(L"Update not installed", L"The installer didn't succeed (" + DescribeMsiExit(code) +
-                                                          L"). Ironbark SQL stays on " + AppVersion() + L".");
+                                                          L"). Harborfell SQL stays on " + AppVersion() + L".");
         });
     }).detach();
 }

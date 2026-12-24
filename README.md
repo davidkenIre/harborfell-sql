@@ -1,18 +1,24 @@
-# Ironbark SQL
+# Harborfell SQL
 
-**Ironbark SQL** is a Windows desktop SQL client in the spirit of Toad: it
+**Harborfell SQL** is a Windows desktop SQL client in the spirit of Toad: it
 connects to a database, lets you write and run SQL in an editor, and shows the
 results in a grid below it. It supports **MySQL** (and MariaDB, which speaks the
 same protocol), **SQLite**, **Oracle** and **SQL Server**.
 
 It is a native Win32 app written in C++, drawn with Direct2D in the style of Windows 11
 Task Manager, with an amber accent. The repository and its projects keep the working
-name `SQLClient`; the product is Ironbark SQL (issue #60).
+name `SQLClient`; the product is Harborfell SQL (issues #60 and #136).
 
-The source is at [github.com/davidkenIre/ironbark-sql](https://github.com/davidkenIre/ironbark-sql),
+**Formerly Ironbark SQL.** Version 1.2 renamed the app (issue #136). Updating from Ironbark
+SQL is an ordinary update: the first start moves your settings, saved connections and
+passwords, tabs, history and logs to the new name, and the app installs to
+`%LOCALAPPDATA%\Programs\Harborfell SQL`. If you set up an AI agent to run the app's MCP
+helper, point it at the exe's new path once.
+
+The source is at [github.com/davidkenIre/harborfell-sql](https://github.com/davidkenIre/harborfell-sql),
 under the [MIT licence](LICENSE.txt). The libraries built into the app keep their own
 licences, listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Downloads are at
-[ironbarksql.com](https://ironbarksql.com). Code comments cite work items by number
+[harborfell.com](https://harborfell.com). Code comments cite work items by number
 (`issue #60`): they are in the project's own tracker, which is not public.
 
 ## What it does
@@ -742,9 +748,9 @@ its pages:
   those rows out too, so a lock or wait you see is someone else's; the footer
   says how many were hidden. The choice is remembered.
   - Oracle knows them by `CLIENT_INFO`, which the app sets to
-    "Ironbark SQL <process id>@<computer>"; `MODULE` is "Ironbark SQL".
+    "Harborfell SQL <process id>@<computer>"; `MODULE` is "Harborfell SQL".
   - MySQL and MariaDB know them by the connection attribute
-    `ironbark_instance`, read from `performance_schema.session_connect_attrs`.
+    `harborfell_instance`, read from `performance_schema.session_connect_attrs`.
     Where that table is off, the column is still there but empty.
 - **Locks** lists the locks held and the locks waited for: session, object,
   mode held and mode requested, how long, and who blocks whom, with blockers
@@ -1026,7 +1032,7 @@ prompt or reply text.
 ### Other AI agents (MCP)
 
 AI agents on this computer, such as Claude Code, can read your databases through
-Ironbark SQL. Ironbark SQL is a local
+Harborfell SQL. Harborfell SQL is a local
 [MCP](https://modelcontextprotocol.io) server. The agent uses the same
 read-only tools as the assistant: it can list schemas and objects, describe a
 table, read DDL, explain a query, and run a read-only query.
@@ -1054,7 +1060,7 @@ To add it to Claude Code (for one project, or with `--scope user` for all of
 them):
 
 ```
-claude mcp add ironbark-sql -- "%LOCALAPPDATA%\Programs\Ironbark SQL\SQLClient.UI.exe" --mcp
+claude mcp add harborfell-sql -- "%LOCALAPPDATA%\Programs\Harborfell SQL\SQLClient.UI.exe" --mcp
 ```
 
 That is the Command Prompt form. In PowerShell, write `$env:LOCALAPPDATA`
@@ -1307,7 +1313,7 @@ T-SQL batch: a `DECLARE` for each argument, then the call itself.
 | Internet access on the first configure | CMake downloads MariaDB Connector/C, the SQLite amalgamation and ODPI-C (FetchContent) into `out\`. |
 | PowerShell 7 (`pwsh`) | For `Build\NewAppIcon.ps1`. Windows PowerShell 5.1 leaves `$PSScriptRoot` empty in parameter defaults. |
 | .NET SDK | Only to build the installer (`WixToolset.Sdk` is an MSBuild SDK, restored from NuGet). |
-| An archive folder | Only for the release archive step: `-ArchiveRoot`, or the folder named in `%APPDATA%\IronbarkSQL-Release\archive-root.txt`, or `out\archive` by default. |
+| An archive folder | Only for the release archive step: `-ArchiveRoot`, or the folder named in `%APPDATA%\HarborfellSQL-Release\archive-root.txt`, or `out\archive` by default. |
 | A MySQL server | Optional. The MySQL tests (and only they: the app does not) read a MySQL login from the registry key named by the `SQC_TEST_MYSQL_KEY` environment variable (values `MySQLServer`, `MySQLUsername`, `MySQLPassword`; see `SQLClient.Tests\TestMySqlServer.h`), and only ever read from that server. They **skip**, not fail, when that key is missing or the server is unreachable. The SQLite tests need nothing. |
 | Microsoft ODBC Driver 17 or 18 for SQL Server | Only to use SQL Server connections. The app finds the newest one installed and says which to install when there is none. Windows' own ODBC layer loads it, so nothing ships with the app. |
 | A 64-bit Oracle Client | Only to use Oracle connections. Instant Client (Basic or Basic Light) 11.2 or later, with its folder on `PATH`. It is loaded at the first Oracle connect, so the app runs without it. Install it and restart the app if Oracle says DPI-1047. |
@@ -1350,10 +1356,10 @@ The script:
 5. builds the MSI, and checks it the same way;
 6. re-pins `version.json`;
 7. copies the MSI to
-   `<ArchiveRoot>\<version>\Ironbark SQL.Installer.msi`
+   `<ArchiveRoot>\<version>\Harborfell SQL.Installer.msi`
    and writes `latest.json` (`Version`, `File`, `Sha256`) beside the version
    folders;
-8. publishes the build to the website, https://ironbarksql.com (issue #100).
+8. publishes the build to the website, https://harborfell.com (issue #100).
 
    The downloads page has one row per Major.Minor version, offering its newest
    build and listing its features. Each build becomes its version's download, and
@@ -1370,7 +1376,7 @@ The script:
    ```
 
    A build of fixes needs no highlights. It runs `scripts\Publish-Release.ps1`
-   from the website repo's clone (`..\ironbarksql.com` by default, or
+   from the website repo's clone (`..\harborfell.com` by default, or
    `-WebsiteRepo`), which attaches the MSI to a GitHub release on that repo,
    updates the page's data and pushes, which deploys the site. If that fails, or
    there is no clone, the release still completes with a warning. Write the
@@ -1380,7 +1386,7 @@ See [Build\BUILD_AND_PACKAGE.md](Build/BUILD_AND_PACKAGE.md) for details.
 
 The installer:
 
-- installs per user to `%LOCALAPPDATA%\Programs\Ironbark SQL\`, so neither
+- installs per user to `%LOCALAPPDATA%\Programs\Harborfell SQL\`, so neither
   installing nor updating needs administrator rights (no UAC prompt);
 - adds a shortcut to your own Start Menu;
 - closes a running copy before upgrading, so `msiexec /i ... /quiet` works while
@@ -1394,12 +1400,12 @@ removed, the Start Menu has two entries, and the old one opens the old version.
 
 ### Updates
 
-At startup the app reads `https://ironbarksql.com/latest.json` (since 1.0.1,
+At startup the app reads `https://harborfell.com/latest.json` (since 1.0.1,
 issue #102; earlier versions read the release share). If it names a newer
 version than the one running, the app offers to update. If you choose
 **Update**, the app:
 
-1. downloads the MSI over HTTPS to `%TEMP%\IronbarkSQLUpdates`. It refuses a
+1. downloads the MSI over HTTPS to `%TEMP%\HarborfellSQLUpdates`. It refuses a
    manifest with no SHA-256, or whose `File` points anywhere but a file on the
    site;
 2. checks its SHA-256 against `latest.json`, and deletes it without running it
@@ -1439,20 +1445,20 @@ only after the installer it names. The release script still writes a
 
   | What | Where |
   |---|---|
-  | Settings and saved connections | `HKCU\Software\IronbarkSQL`; passwords are encrypted with DPAPI for the Windows user |
-  | Editor tabs | `%LOCALAPPDATA%\IronbarkSQL\Tabs` |
-  | Query history | `%LOCALAPPDATA%\IronbarkSQL\history.db`, a SQLite file |
-  | SSH known hosts | `%LOCALAPPDATA%\IronbarkSQL\known_hosts` |
-  | Logs | `%ProgramData%\IronbarkSQL\Logs`, one file a day |
-- **A separate set of settings (issue #131).** Set `IRONBARK_SQL_PROFILE=<name>`
+  | Settings and saved connections | `HKCU\Software\HarborfellSQL`; passwords are encrypted with DPAPI for the Windows user |
+  | Editor tabs | `%LOCALAPPDATA%\HarborfellSQL\Tabs` |
+  | Query history | `%LOCALAPPDATA%\HarborfellSQL\history.db`, a SQLite file |
+  | SSH known hosts | `%LOCALAPPDATA%\HarborfellSQL\known_hosts` |
+  | Logs | `%ProgramData%\HarborfellSQL\Logs`, one file a day |
+- **A separate set of settings (issue #131).** Set `HARBORFELL_SQL_PROFILE=<name>`
   (letters, digits and dashes) before starting the app. It then uses
-  `HKCU\Software\IronbarkSQL-<name>`, `%LOCALAPPDATA%\IronbarkSQL-<name>` and
-  `%ProgramData%\IronbarkSQL-<name>` in place of the folders above, and starts
+  `HKCU\Software\HarborfellSQL-<name>`, `%LOCALAPPDATA%\HarborfellSQL-<name>` and
+  `%ProgramData%\HarborfellSQL-<name>` in place of the folders above, and starts
   with no connections. Use it for screenshots, demos and screen tests, so the
   everyday settings are never touched, even while the everyday copy runs:
 
   ```powershell
-  $env:IRONBARK_SQL_PROFILE = 'demo'; & .\out\debug\SQLClient.UI\SQLClient.UI.exe
+  $env:HARBORFELL_SQL_PROFILE = 'demo'; & .\out\debug\SQLClient.UI\SQLClient.UI.exe
   ```
 
   Delete the profile's key and folders to remove it.
@@ -1463,7 +1469,7 @@ only after the installer it names. The release script still writes a
   #60). 1.0.1 no longer does (issue #102), so a copy older than 0.1.16 should be
   updated to 1.0.0 first, from the release share, and then to the current version.
 - **The version** shows on the title bar as `vMajor.Minor.Build`.
-- **Report an Issue** on the title bar opens `https://ironbarksql.com/feedback/`.
+- **Report an Issue** on the title bar opens `https://harborfell.com/feedback/`.
   It's a page on the product's site, not a tracker, so wherever public bug reports
   end up (issue #101), the site can point there without changing the app.
 - **Nothing internal ships (issue #102).** Every installer is public, so the
@@ -1471,17 +1477,17 @@ only after the installer it names. The release script still writes a
   archiving anything. A hit stops the release. It scans the files' strings for:
   - profile paths, network shares and private IP addresses;
   - keys, and the private repo's URL;
-  - each regex in `%APPDATA%\IronbarkSQL-Release\public-denylist.txt`. This list
+  - each regex in `%APPDATA%\HarborfellSQL-Release\public-denylist.txt`. This list
     is kept outside the repo, so internal names never appear in source.
 
   `/d1trimfile` (top-level `CMakeLists.txt`) keeps the build machine's paths
   out of `__FILE__`.
-- **Logs** are in `%ProgramData%\IronbarkSQL\Logs\ironbarksql-yyyyMMdd.log`, one file
+- **Logs** are in `%ProgramData%\HarborfellSQL\Logs\harborfellsql-yyyyMMdd.log`, one file
   per day, pruned after 30 days.
 - **Work items** are GitHub issues in the private working repository, and code
   comments cite them by number (`issue #6`).
 - **Publishing the source** (issue #134). The public repository,
-  [ironbark-sql](https://github.com/davidkenIre/ironbark-sql), gets a snapshot
+  [harborfell-sql](https://github.com/davidkenIre/harborfell-sql), gets a snapshot
   of each release, not the working history. `Build\Publish-Source.ps1` exports
   the release commit, runs the same public check over every file, and commits
   the result as one commit in a local clone of the public repo. A hit stops it
