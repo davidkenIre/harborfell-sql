@@ -1,0 +1,113 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <!--
+    "Ironbark SQL" here, not "SQLClient": the product-facing name (issue #60), kept apart
+    from the repo/namespace identity. The UpgradeCode is unchanged from before the rename, so
+    installed copies upgrade in place.
+  -->
+  <Package Name="Ironbark SQL"
+           Manufacturer="Ironbark SQL"
+           Version="$(var.Version)"
+           UpgradeCode="6BF62BB4-4DA2-49DD-9A1B-221ABFDFD980"
+           Scope="perUser"
+           Compressed="yes">
+
+    <!--
+      Per user, not per machine (issue #31): a deliberate exception to the house standard,
+      which installs to Program Files. Installing and every self-update raised a UAC prompt,
+      for an app whose settings, tabs and logs are all per user anyway (HKCU and
+      %LOCALAPPDATA%). Per user, msiexec runs in the user's own context: no prompt to install,
+      and none to update (SelfUpdate.cpp no longer asks for "runas").
+
+      The cost is the move from 0.1.11 and earlier: a per-user package can't see, upgrade or
+      remove a per-machine one (FindRelatedProducts searches only its own context), so the old
+      Program Files copy stays until removed. The app offers to remove it on start, which is
+      the last UAC prompt (App::OfferRemoveMachineInstall).
+    -->
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon.ico" SourceFile="$(var.AssetsDir)\AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <!--
+      Closes a running SQLClient.UI.exe before InstallFiles would fail on the locked
+      exe. RebootPrompt="no" so an unattended (/quiet) install never blocks on a dialog;
+      Timeout="5" gives it a moment to exit (it has nothing to save: settings are written
+      as they change) before escalating. Settings carried over from earlier apps, where each was
+      earned through a real upgrade failure.
+    -->
+    <util:CloseApplication Id="CloseSQLClientUI"
+                           Target="SQLClient.UI.exe"
+                           CloseMessage="yes"
+                           RebootPrompt="no"
+                           Timeout="5"
+                           ElevatedCloseMessage="no" />
+
+    <!--
+      %LOCALAPPDATA%\Programs\Ironbark SQL: where per-user installs of desktop apps go
+      (VS Code's user installer, among others). Flat: this repo ships exactly one thing.
+    -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Ironbark SQL" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppProgramMenuFolder" Name="Ironbark SQL" />
+    </StandardDirectory>
+
+    <!--
+      One hand-authored component instead of a heat harvest: the static-CRT build is a
+      single self-contained exe (see the wixproj). In a user's profile Windows Installer
+      requires an HKCU value as a component's key path (ICE38), not the file, and a
+      RemoveFolder for each folder it creates (ICE64). The exe is still replaced by file
+      version on upgrade. A new GUID: the per-machine component's was in another context.
+    -->
+    <!-- New component GUIDs with the rename (issue #60): their folder and registry key paths
+         moved, and a component that changes its key path must change its GUID. -->
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Component Id="AppExeComponent" Guid="B2691590-78B2-41DB-A724-6A9DFAE203BF">
+        <File Id="AppExe" Source="$(var.AppExe)" />
+        <!-- Issue #134: the app's MIT licence, and the notices its statically linked libraries
+             ask to travel with every copy (Build\New-ThirdPartyNotices.ps1). -->
+        <File Id="LicenseTxt" Source="$(var.RepoDir)\LICENSE.txt" />
+        <File Id="ThirdPartyNotices" Source="$(var.RepoDir)\THIRD-PARTY-NOTICES.txt" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\IronbarkSQL"
+                       Name="InstallFolder"
+                       Type="string"
+                       Value="[INSTALLFOLDER]"
+                       KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="ShortcutComponents" Directory="AppProgramMenuFolder">
+      <Component Id="StartMenuShortcutComponent" Guid="0B42BE29-5E0D-4D4E-BA12-372F21CBBFEE">
+        <Shortcut Id="StartMenuShortcut"
+                  Name="Ironbark SQL"
+                  Description="Ironbark SQL - query and browse MySQL, SQLite and Oracle databases"
+                  Target="[INSTALLFOLDER]SQLClient.UI.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon.ico" />
+        <RemoveFolder Id="RemoveAppProgramMenuFolder" On="uninstall" />
+        <!-- Same key the app keeps its settings under (Settings.cpp). -->
+        <RegistryValue Root="HKCU"
+                       Key="Software\IronbarkSQL"
+                       Name="StartMenuShortcutInstalled"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="Ironbark SQL">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentGroupRef Id="ShortcutComponents" />
+    </Feature>
+  </Package>
+</Wix>

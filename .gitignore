@@ -1,0 +1,21 @@
+# CMake/Ninja output (out\debug, out\release) - everything the build makes,
+# including the generated Version.h. Never source. Deliberately out\, not
+# build\: on Windows build\ IS the Build\ scripts folder (case-insensitive),
+# so the output landed among the scripts and an ignore rule for it would have
+# ignored the scripts too.
+out/
+
+# WiX installer output. Shippable packages are archived (see -ArchiveRoot) by
+# Build\BuildAndPackage.ps1, not committed.
+Installers/**/bin/
+Installers/**/obj/
+
+.vs/
+*.user
+
+# Personal Claude Code settings - machine-specific paths and a per-user
+# permission list, not project configuration.
+.claude/settings.local.json
+
+# Editor/script backup copies left behind by in-place edits.
+*.bak

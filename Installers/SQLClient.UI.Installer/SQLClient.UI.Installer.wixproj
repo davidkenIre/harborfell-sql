@@ -1,0 +1,64 @@
+<Project Sdk="WixToolset.Sdk/4.0.5">
+
+  <!--
+    MSI for the C++ client, following MediaManager.UI.Installer.wixproj and
+    Accounts.UI.Installer.wixproj, with two deliberate differences that both come
+    from this being a native app rather than a .NET one:
+
+    1. No HarvestDirectory / WixToolset.Heat. The CMake build links the CRT statically
+       (CMAKE_MSVC_RUNTIME_LIBRARY in CMakeLists.txt), so the whole app is one exe with
+       no runtime folder to harvest - Package.wxs names that one file directly. That
+       also removes the known WIX0094 "HarvestedAppFiles could not be found" first-build
+       failure the .NET installers have to dodge by pre-publishing, because there is no
+       harvest to evaluate before the folder exists.
+
+    2. The "publish" step is Build\Build.ps1 -Release, not dotnet publish. It needs the
+       MSVC environment, which Build.ps1 imports itself (Build\VsEnvironment.ps1), so
+       `dotnet build Installers\SQLClient.UI.Installer -c Release` still works
+       stand-alone from a plain shell.
+  -->
+  <PropertyGroup>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))</RepoRoot>
+    <AppExe>$(RepoRoot)\out\release\SQLClient.UI\SQLClient.UI.exe</AppExe>
+
+    <!--
+      ProductVersion comes from version.json unless the caller passes -p:Version=...
+      (BuildAndPackage.ps1 does, with the number it captured and checked). Read here,
+      at project load, which is before AppBuildBeforeInstaller runs - safe only because
+      that build passes -NoBump and so cannot move the number underneath it. That
+      ordering is exactly MediaManager issue #45's trap; see the target below.
+    -->
+    <VersionJson>$([System.IO.File]::ReadAllText('$(RepoRoot)\version.json'))</VersionJson>
+    <Version Condition="'$(Version)' == ''">$([System.Text.RegularExpressions.Regex]::Match($(VersionJson), '"Major"\s*:\s*(\d+)').Groups[1].Value).$([System.Text.RegularExpressions.Regex]::Match($(VersionJson), '"Minor"\s*:\s*(\d+)').Groups[1].Value).$([System.Text.RegularExpressions.Regex]::Match($(VersionJson), '"Build"\s*:\s*(\d+)').Groups[1].Value)</Version>
+    <DefineConstants>$(DefineConstants);Version=$(Version);AppExe=$(AppExe);AssetsDir=$(RepoRoot)\Assets;RepoDir=$(RepoRoot)</DefineConstants>
+    <!--
+      ICE91 warns that files in a per-user folder won't be copied to each profile if the
+      package is installed for all users. It is per user only (issue #31, Package.wxs), so
+      that never happens.
+    -->
+    <SuppressIces>ICE91</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- util:CloseApplication in Package.wxs, so a /quiet install closes a still-running app before replacing its files. -->
+    <PackageReference Include="WixToolset.Util.wixext" Version="4.0.5" />
+  </ItemGroup>
+
+  <!--
+    -NoBump is the C++ equivalent of MediaManager's -p:SkipVersionBump=true (its issue
+    #45): without it this build would advance version.json and stamp the exe with N+1
+    while the MSI, whose Version was evaluated above, says N. The release script has
+    already done the one bumping build of the run; this one is an incremental no-op
+    there, and a real build when the installer is built on its own.
+    SkipAppBuild=true lets a caller that has just built the exe skip even that.
+  -->
+  <Target Name="AppBuildBeforeInstaller" BeforeTargets="CoreCompile" Condition="'$(SkipAppBuild)' != 'true'">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepoRoot)\Build\Build.ps1&quot; -Release -NoBump -SkipTests" />
+  </Target>
+
+  <Target Name="CheckAppExe" BeforeTargets="CoreCompile" DependsOnTargets="AppBuildBeforeInstaller">
+    <Error Condition="!Exists('$(AppExe)')" Text="$(AppExe) not found - run Build\Build.ps1 -Release first." />
+  </Target>
+
+</Project>

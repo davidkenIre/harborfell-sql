@@ -1,0 +1,60 @@
+# Builds, tests and packages Ironbark SQL on a GitHub runner (issue #134).
+#
+# This is the build SignPath Foundation signs (issue #61): it signs only binaries a CI system
+# built from the public repository, never ones built on a developer's machine. So it runs in
+# the public repository only. The private working repository carries the same file, and its
+# pushes skip the job.
+#
+# The release commit already holds the shipped version in version.json, so the build runs
+# with -NoBump: the exe and the MSI carry that same number. The tests need no server: the
+# MySQL, Oracle, SQL Server and SSH tests skip when their environment variables are not set.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'davidkenIre/ironbark-sql'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test (release)
+        shell: pwsh
+        run: .\Build\Build.ps1 -Release -NoBump
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $v = Get-Content -Raw version.json | ConvertFrom-Json
+          "value=$($v.Major).$($v.Minor).$($v.Build)" >> $env:GITHUB_OUTPUT
+
+      # Generic patterns only here: the deny list is kept off this machine.
+      - name: Public check of the exe
+        shell: pwsh
+        run: .\Build\Test-PublicBinary.ps1 -Path out\release\SQLClient.UI\SQLClient.UI.exe
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          dotnet build Installers\SQLClient.UI.Installer -c Release "-p:Version=${{ steps.version.outputs.value }}" -p:SkipAppBuild=true
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed." }
+          $msi = Get-ChildItem Installers\SQLClient.UI.Installer\bin -Recurse -Filter SQLClient.UI.Installer.msi |
+              Where-Object { $_.FullName -match '\\Release\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $msi) { throw "No MSI built." }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $msi.FullName "dist\Ironbark SQL ${{ steps.version.outputs.value }}.msi"
+          Copy-Item out\release\SQLClient.UI\SQLClient.UI.exe dist\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ironbark-sql-${{ steps.version.outputs.value }}
+          path: dist\
+          if-no-files-found: error

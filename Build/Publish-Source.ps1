@@ -1,0 +1,79 @@
+<#
+.SYNOPSIS
+    Publishes a snapshot of this repository's HEAD to the public source repository.
+
+.DESCRIPTION
+    Issue #134. The source is public at github.com/davidkenIre/ironbark-sql, but not this
+    repository's history: its commits carry the house servers' names, the former product
+    name and the owner's details, which the current tree no longer does. So the public repo
+    gets snapshots, one commit per release, and this repository stays where the work, the
+    issues and the history are.
+
+    In order:
+      1. refuse unless this working tree is clean (the snapshot is HEAD, and should be what
+         was tested);
+      2. export HEAD with `git archive` into a temporary folder, so only tracked files go;
+      3. run Test-PublicBinary.ps1 over every file in it, with the deny list. A hit stops here;
+      4. make the public clone's tree match it exactly (files removed here go there too);
+      5. commit as the GitHub noreply address set in that clone, and push.
+
+    The public clone must exist and have user.name and user.email set (the noreply address).
+    Use -NoPush to look at the commit first.
+
+.PARAMETER PublicRepo
+    The local clone of the public repository. Default: ironbark-sql beside this repo.
+
+.PARAMETER NoPush
+    Commit in the public clone, but do not push.
+
+.EXAMPLE
+    .\Build\Publish-Source.ps1
+#>
+[CmdletBinding()]
+param(
+    [string]$PublicRepo = (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) "ironbark-sql"),
+    [switch]$NoPush
+)
+
+$ErrorActionPreference = "Stop"
+$repo = Split-Path $PSScriptRoot -Parent
+Set-Location $repo
+
+if (git status --porcelain) { throw "The working tree has uncommitted changes: commit them first, so the snapshot is what was tested." }
+if (-not (Test-Path -LiteralPath (Join-Path $PublicRepo ".git"))) { throw "No clone of the public repository at $PublicRepo." }
+$email = git -C $PublicRepo config user.email
+if ($email -notmatch '@users\.noreply\.github\.com$') { throw "Set user.email in $PublicRepo to the GitHub noreply address first (it is $email)." }
+
+$version = (Get-Content -Raw version.json | ConvertFrom-Json)
+$versionString = "$($version.Major).$($version.Minor).$($version.Build)"
+
+# 2. Only what git tracks: no build output, no local settings.
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("ironbark-source-" + [Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $stage | Out-Null
+try {
+    $zip = "$stage.zip"
+    git archive --format=zip -o $zip HEAD
+    if ($LASTEXITCODE -ne 0) { throw "git archive failed." }
+    Expand-Archive -LiteralPath $zip -DestinationPath $stage
+    Remove-Item -LiteralPath $zip
+
+    # 3. The public check over every file. Images have no text worth scanning.
+    $files = Get-ChildItem -LiteralPath $stage -Recurse -File | Where-Object { $_.Extension -notin '.png', '.ico', '.bmp', '.jpg' }
+    & "$PSScriptRoot\Test-PublicBinary.ps1" -Path $files.FullName
+
+    # 4. The public tree becomes the snapshot: everything but .git replaced.
+    Get-ChildItem -LiteralPath $PublicRepo -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force
+    Copy-Item -Path (Join-Path $stage "*") -Destination $PublicRepo -Recurse -Force
+} finally {
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# 5. One commit per release.
+git -C $PublicRepo add -A
+if (-not (git -C $PublicRepo status --porcelain)) { Write-Host "The public repository already has this source."; return }
+git -C $PublicRepo commit -q -m "Ironbark SQL $versionString"
+if ($LASTEXITCODE -ne 0) { throw "Commit in $PublicRepo failed." }
+if ($NoPush) { Write-Host "Committed Ironbark SQL $versionString in $PublicRepo (not pushed)."; return }
+git -C $PublicRepo push -q origin HEAD
+if ($LASTEXITCODE -ne 0) { throw "Push from $PublicRepo failed." }
+Write-Host "Published the source of $versionString to the public repository."
