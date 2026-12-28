@@ -34,6 +34,7 @@ add_library(SQLClient.Core STATIC
     Text.cpp Text.h
     TextBuffer.cpp TextBuffer.h
     Tns.cpp Tns.h
-    Update.cpp Update.h)
+    Update.cpp Update.h
+    VsCode.cpp VsCode.h)
 target_include_directories(SQLClient.Core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(SQLClient.Core PUBLIC sqc_options)

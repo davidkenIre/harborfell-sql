@@ -1379,6 +1379,8 @@ T-SQL batch: a `DECLARE` for each argument, then the call itself.
 | `SQLClient.Core` | Static library for pure logic: the SQL lexer and statement splitter, the editor's text buffer, connection profiles and the engine interface. It also holds the assistant's protocol code (JSON, the streamed-reply parser, tool definitions and the read-only guard) and the git layout, comparison and deploy rules for database code (`Code.cpp`), and the terminal's screen and VT parser (`Terminal.cpp`). No UI and no database driver headers. The tests exercise it directly. |
 | `SQLClient.Data` | The engines (MySQL through MariaDB Connector/C, SQLite, and Oracle through ODPI-C) and the session that runs them on worker threads. Also the profile store, the history store, the assistant's API client (WinHTTP) and tools, and the git runner (`Git.cpp`). CMake fetches the client libraries and builds them statically. |
 | `SQLClient.UI` | The app: a Win32 window drawn with Direct2D. |
+| `SQLClient.Server` | The engine without a window, for the VS Code extension: Core and Data behind JSON-RPC on stdin and stdout. |
+| `SQLClient.VSCode` | The VS Code extension (TypeScript). Its `README.md` is its Marketplace page. |
 | `SQLClient.Tests` | A self-contained test runner (no framework dependency), run through ctest. It depends on the UI target, so a test build always builds and version-stamps the UI too. |
 | `Installers\SQLClient.UI.Installer` | WiX 4 MSI. |
 | `Build` | Build, release, icon and environment scripts. |
@@ -1418,6 +1420,24 @@ single self-contained exe: the CRT is linked statically.
 
 In VS Code or Visual Studio, open the folder. The CMake presets (`debug`,
 `release`) are picked up automatically.
+
+### The VS Code extension
+
+```powershell
+.\Build\BuildExtension.ps1                    # server, extension, tests, package
+.\Build\BuildExtension.ps1 -SkipVsCodeTest    # without opening a VS Code window
+```
+
+It needs Node.js 20 or later as well as the prerequisites above, and writes
+`out\harborfell-sql-win32-x64-<version>.vsix`. Install that file with **Extensions: Install from
+VSIX** to try it. The package holds its own copy of the engine, so the desktop app doesn't have to
+be installed. The extension's version is in `SQLClient.VSCode\package.json`, apart from the app's.
+
+To publish, sign in once with `npx vsce login <publisher>`, set the same publisher in
+`package.json`, then run `npx vsce publish --packagePath <the .vsix>` in `SQLClient.VSCode`.
+
+To debug it, set `HARBORFELL_SERVER` to a server built in `out\`, and start VS Code with
+`--extensionDevelopmentPath` set to `SQLClient.VSCode`.
 
 ## Releasing
 
@@ -1515,6 +1535,15 @@ from that folder instead of downloaded.
 The website writes `latest.json` from its own release data, and uploads it
 only after the installer it names. The release script still writes a
 `latest.json` to the release share as well, for copies older than 1.0.1.
+
+### Installing the VS Code extension from the app
+
+**Settings > About > VS Code extension** installs the
+[extension](https://marketplace.visualstudio.com/items?itemName=HarborFell.harborfell-sql)
+into Visual Studio Code (issue #144). The app runs VS Code's own
+`code --install-extension`, so VS Code downloads it from the Marketplace and
+keeps it up to date. Nothing is installed unless you click **Install**. If VS
+Code isn't found, the row links to the Marketplace page instead.
 
 ## Notes for a future reader
 

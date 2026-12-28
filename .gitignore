@@ -19,3 +19,12 @@ Installers/**/obj/
 
 # Editor/script backup copies left behind by in-place edits.
 *.bak
+
+# The VS Code extension's build output and packages (issue #142). bin\ holds the copied server.
+SQLClient.VSCode/node_modules/
+SQLClient.VSCode/dist/
+SQLClient.VSCode/bin/
+SQLClient.VSCode/*.vsix
+# Copied from the root by Build\BuildExtension.ps1.
+SQLClient.VSCode/LICENSE.txt
+SQLClient.VSCode/THIRD-PARTY-NOTICES.txt

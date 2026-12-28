@@ -10,6 +10,7 @@
 #include "HistoryStore.h"
 #include "ShellOps.h"
 #include "Text.h"
+#include "VsCode.h"
 
 // Issue #114: the layout #112 gave the Connections and Instances forms. Each group is a sub-card
 // from CardFlow, two to a row when the page is wide enough and one otherwise. Before this every
@@ -489,6 +490,32 @@ void PaintSettingsPage(App& app, const Rect& c) {
                     app.SaveSettings();
                 }
             });
+        // Issue #144. VS Code does the installing, and the updating after that.
+        {
+            const VsCodeOffer& v = app.vsCode;
+            const bool installing = v.busy == VsCodeOffer::Busy::Installing;
+            const bool found = !v.cli.empty(), installed = !v.version.empty();
+            std::wstring status;
+            if (installing) status = L"Installing from the Marketplace\u2026";
+            else if (!v.checked) status = L"Looking for VS Code\u2026";
+            else if (!found) status = L"Run SQL inside Visual Studio Code. VS Code wasn't found on this computer";
+            else if (!v.error.empty()) status = L"Not installed. " + v.error;
+            else if (installed && v.justInstalled)
+                status = L"Version " + v.version + L" installed. In VS Code, open Harborfell SQL in the activity bar";
+            else if (installed) status = L"Version " + v.version + L" is installed. VS Code keeps it up to date";
+            else status = L"Run SQL inside VS Code, on the same engine as this app. Free, from the Visual Studio Marketplace";
+            row(!v.error.empty() ? L'\uE7BA' : L'\uE943', L"VS Code extension", status, 132, [&](const Rect& r) {
+                if (found && !installed) {
+                    if (ui.Button(MakeId("settings.vscode.install"), r, installing ? L"Installing\u2026" : L"Install", 0,
+                                  ButtonStyle::Standard, v.checked && !installing))
+                        app.Defer([&app] { app.InstallVsCodeExtension(); });
+                } else if (ui.Button(MakeId("settings.vscode.page"), r, L"Open page")) {
+                    shell::Open(app.Hwnd(), sqc::vscode::kMarketplaceUrl);
+                }
+                if (ui.Hovered(MakeId("settings.vscode.page"), r) && !(found && !installed))
+                    ui.Tooltip(L"The extension's Marketplace page, in your browser");
+            });
+        }
         const std::wstring logs = FileLog::Directory();
         row(L'\uE7C3', L"Log files", logs, 132, [&](const Rect& r) {
             if (ui.Button(MakeId("settings.logs"), r, L"Open folder")) {

@@ -1,0 +1,25 @@
+body { color: var(--vscode-foreground); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+[hidden] { display: none !important; }
+form { max-width: 560px; padding: 8px 8px 32px; }
+h1 { font-size: 1.5em; font-weight: 600; margin: 8px 0 16px; }
+fieldset { border: 0; border-top: 1px solid var(--vscode-panel-border); margin: 0 0 12px; padding: 8px 0 0; }
+legend { font-weight: 600; padding-right: 8px; }
+.field { margin: 10px 0; }
+.field > label { display: block; margin-bottom: 4px; }
+.check { display: flex; align-items: center; gap: 6px; }
+.check > label { margin: 0; }
+small { display: block; margin-top: 4px; color: var(--vscode-descriptionForeground); }
+input:not([type="checkbox"]), select { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); border-radius: 2px; }
+select { color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); }
+input[type="checkbox"] { accent-color: var(--vscode-button-background); margin: 0; }
+input[type="number"] { max-width: 120px; }
+:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.row { display: flex; gap: 6px; }
+button { height: 28px; padding: 0 14px; white-space: nowrap; font: inherit; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; cursor: pointer; color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+button:hover { background: var(--vscode-button-hoverBackground); }
+button.secondary { color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
+button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground); }
+#buttons { display: flex; gap: 8px; margin-top: 16px; }
+#status { min-height: 1.4em; margin-top: 8px; white-space: pre-wrap; word-break: break-word; }
+#status.error { color: var(--vscode-errorForeground); }
+#status.ok { color: var(--vscode-testing-iconPassed); }

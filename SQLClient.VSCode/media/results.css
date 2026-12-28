@@ -1,0 +1,40 @@
+/* Colours are VS Code's own variables only, so every theme works, high contrast included. */
+html, body { height: 100%; }
+body { margin: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--vscode-foreground); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+[hidden] { display: none !important; }
+
+#bar { display: flex; align-items: center; gap: 8px; padding: 4px 8px; flex: none; border-bottom: 1px solid var(--vscode-panel-border); }
+/* As the desktop app's red rule across a Production window. */
+body.production #bar { border-top: 2px solid var(--vscode-charts-red); }
+#runs { max-width: 260px; height: 24px; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--vscode-dropdown-border, transparent); }
+#tabs { display: flex; gap: 2px; overflow-x: auto; }
+#tabs button { white-space: nowrap; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--vscode-panelTitle-inactiveForeground); font: inherit; padding: 4px 8px; cursor: pointer; }
+#tabs button[aria-selected="true"] { color: var(--vscode-panelTitle-activeForeground); border-bottom-color: var(--vscode-panelTitle-activeBorder); }
+#tabs button.failed { color: var(--vscode-errorForeground); }
+:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+#note { margin-left: auto; white-space: nowrap; color: var(--vscode-descriptionForeground); }
+
+#grid { flex: 1; min-height: 0; position: relative; overflow: auto; user-select: none; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); }
+#grid:focus { outline: none; }
+#space { position: absolute; top: 0; left: 0; }
+#head, #cells { position: sticky; left: 0; overflow: hidden; }
+#head { top: 0; height: 26px; z-index: 2; }
+#cells { top: 26px; z-index: 1; }
+.h, .c, .n { position: absolute; box-sizing: border-box; white-space: pre; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; border-right: 1px solid var(--vscode-panel-border); }
+.h { top: 0; height: 26px; line-height: 25px; font-weight: 600; background: var(--vscode-editorWidget-background); border-bottom: 1px solid var(--vscode-panel-border); }
+.c { height: 22px; line-height: 22px; cursor: cell; background: var(--vscode-panel-background); }
+.c.odd { background: linear-gradient(var(--vscode-list-hoverBackground), var(--vscode-list-hoverBackground)), var(--vscode-panel-background); }
+.num { text-align: right; }
+.null { color: var(--vscode-disabledForeground); font-style: italic; }
+.c.sel { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+/* Row numbers cover the cells scrolled beneath them, so they are opaque and on top. */
+.n { left: 0; height: 22px; line-height: 22px; text-align: right; z-index: 1; color: var(--vscode-editorLineNumber-foreground); background: var(--vscode-editorWidget-background); cursor: default; }
+.h.n { height: 26px; }
+.grip { position: absolute; right: 0; top: 0; width: 6px; height: 100%; cursor: col-resize; }
+
+#messages { flex: 1; overflow: auto; padding: 8px 12px; font-family: var(--vscode-editor-font-family); font-size: var(--vscode-editor-font-size); }
+.m { padding: 3px 0; }
+.m .sql { color: var(--vscode-descriptionForeground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m .text { white-space: pre-wrap; word-break: break-word; }
+.m.error .text { color: var(--vscode-errorForeground); }
+#empty { padding: 16px; color: var(--vscode-descriptionForeground); }

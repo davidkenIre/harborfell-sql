@@ -3001,3 +3001,54 @@ uses both.
 - **A bug the tests caught.** The first version looped over `ToolDefinitions(...).Items()`. That
   is a range-for over a member of a temporary, which C++20 doesn't keep alive, so the tool list
   came out empty. It now holds the value in a local first.
+
+## The VS Code extension (2026-12-28, issue #142)
+
+A version of the app inside VS Code: `SQLClient.VSCode` (TypeScript) in front of
+`SQLClient.Server` (this repo's Core and Data, without a window).
+
+- **A process of our own, not a rewrite.** Rewriting in TypeScript on Node's drivers would run on
+  Linux and macOS, but every engine quirk these notes record would have to be found again, and
+  then kept in step in two languages. A native Node addon would save the process, but a crash in
+  a database driver would take down VS Code's extension host, and every other extension with it.
+- **JSON-RPC, one message per line.** As the MCP helper does. LSP's `Content-Length` framing buys
+  nothing when no message can contain a raw newline. Offsets are UTF-16 indices, which JavaScript
+  and Windows' `wchar_t` share. A Linux build would have to translate them.
+- **Order.** Three things had to be kept in order, and each has a test:
+  - Both of a session's workers can drain its events, so draining and sending share one lock.
+  - A run's reply is sent before its events, under the same lock.
+  - In the extension both can still arrive in one chunk, before the code awaiting the reply
+    continues. `RunStore` keeps the early events until the run is known.
+- **Which request a metadata event answers.** The events don't say, and `MetadataFailed` doesn't
+  even say what failed. One worker answers them in the order asked, one event each, so the
+  server keeps a queue. A new `Session` call that emits two events, or none, would break that.
+- **Production is asked about by the server.** `run` answers `needsConfirmation` until it is sent
+  again with `confirmed`, so no command added to the extension can forget. It asks about more
+  than the app does: also statements `Classify` doesn't know, such as T-SQL's `IF ... DELETE`.
+- **Connections are not shared with the app.** The extension has its own, with passwords in
+  SecretStorage, and imports the app's once on request. Two programs writing the same registry
+  keys would overwrite each other. The server runs under the settings profile `vscode` (issue
+  #131), so its `known_hosts` is separate too.
+- **Closing rolls back.** The server ends when its stdin closes, which happens even if VS Code is
+  killed. It gives its sessions 5 seconds to close, then ends the process: one stuck in a network
+  timeout must not leave it running.
+- **Not there yet:** plan tree, grid editing, PL/SQL debugger, table designer, schema compare,
+  monitor, and any platform but Windows x64.
+
+## Installing the VS Code extension from Settings (2026-12-28, issue #144)
+
+- **VS Code does the installing.** The app runs `code.cmd --install-extension` and reads what it
+  prints. Rejected: putting the `.vsix` in the MSI, which would be older than the Marketplace's
+  from the first extension release on, and a `vscode:extension/...` link, which only opens a page
+  and never says whether it worked.
+- **A button, not a prompt at startup.** Most users of the app don't use VS Code, and the first
+  start can already have an update or a migration to ask about.
+- **`cmd.exe` is unavoidable here.** `FindCopilot` refuses `.cmd` wrappers because their arguments
+  would be parsed by cmd. `code.cmd` is the only supported way in, and the arguments are two
+  constants of our own, so there is nothing for cmd to misread. Its path is quoted with `/s`.
+- **The known install folders before PATH.** Editors built on VS Code can put their own `code` on
+  PATH, and they install from a different marketplace.
+- **Asked on every visit to Settings.** It takes under half a second, off the UI thread, and the
+  extension may have been added or removed in VS Code since.
+- **Testing it.** VS Code honours `VSCODE_EXTENSIONS`, so an empty folder there makes the
+  extension look missing without touching the real one.

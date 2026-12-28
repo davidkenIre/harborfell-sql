@@ -1326,6 +1326,7 @@ void App::Navigate(Page p) {
         // Reached from the nav rather than OpenConnections: on the current or last-used one.
         if (!connections_.Started()) connections_.Open(Connected() || connecting ? current.id : settings.lastProfile);
     }
+    if (p == Page::Settings) CheckVsCode();  // each visit: it may have been added or removed since
     page = p;
     Invalidate();
 }

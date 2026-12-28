@@ -1,0 +1,130 @@
+{
+  "name": "harborfell-sql",
+  "displayName": "Harborfell SQL",
+  "description": "Run SQL on MySQL, MariaDB, SQLite, Oracle and SQL Server: object browser, results grid, completion and formatting.",
+  "version": "0.1.0",
+  "preview": true,
+  "publisher": "harborfell",
+  "license": "MIT",
+  "private": true,
+  "homepage": "https://harborfell.com",
+  "repository": { "type": "git", "url": "https://github.com/davidkenIre/harborfell-sql.git", "directory": "SQLClient.VSCode" },
+  "bugs": { "url": "https://github.com/davidkenIre/harborfell-sql/issues" },
+  "icon": "media/icon.png",
+  "categories": ["Data Science", "Formatters", "Other"],
+  "keywords": ["sql", "mysql", "oracle", "sql server", "sqlite"],
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./dist/extension.js",
+  "extensionKind": ["ui"],
+  "activationEvents": ["onLanguage:sql"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{ "id": "harborfell", "title": "Harborfell SQL", "icon": "media/activity.svg" }],
+      "panel": [{ "id": "harborfellResults", "title": "SQL Results", "icon": "media/activity.svg" }]
+    },
+    "views": {
+      "harborfell": [{ "id": "harborfell.connections", "name": "Connections", "icon": "media/activity.svg" }],
+      "harborfellResults": [{ "id": "harborfell.results", "name": "SQL Results", "type": "webview", "icon": "media/activity.svg" }]
+    },
+    "viewsWelcome": [
+      {
+        "view": "harborfell.connections",
+        "contents": "No connections yet.\n[New connection](command:harborfell.newConnection)\n[Import from the Harborfell SQL app](command:harborfell.importConnections)"
+      }
+    ],
+    "commands": [
+      { "command": "harborfell.newConnection", "title": "New Connection", "category": "Harborfell SQL", "icon": "$(add)" },
+      { "command": "harborfell.importConnections", "title": "Import Connections from the Desktop App", "category": "Harborfell SQL" },
+      { "command": "harborfell.connect", "title": "Connect", "category": "Harborfell SQL", "icon": "$(plug)" },
+      { "command": "harborfell.disconnect", "title": "Disconnect", "category": "Harborfell SQL", "icon": "$(debug-disconnect)" },
+      { "command": "harborfell.editConnection", "title": "Edit Connection", "category": "Harborfell SQL" },
+      { "command": "harborfell.deleteConnection", "title": "Delete Connection", "category": "Harborfell SQL" },
+      { "command": "harborfell.refresh", "title": "Refresh", "category": "Harborfell SQL", "icon": "$(refresh)" },
+      { "command": "harborfell.newQuery", "title": "New Query", "category": "Harborfell SQL", "icon": "$(new-file)" },
+      { "command": "harborfell.useDatabase", "title": "Switch Database", "category": "Harborfell SQL" },
+      { "command": "harborfell.topRows", "title": "Show Top Rows", "category": "Harborfell SQL", "icon": "$(table)" },
+      { "command": "harborfell.showDdl", "title": "Open Definition", "category": "Harborfell SQL" },
+      { "command": "harborfell.showBody", "title": "Open Body", "category": "Harborfell SQL" },
+      { "command": "harborfell.runStatement", "title": "Run Statement or Selection", "category": "Harborfell SQL", "icon": "$(play)" },
+      { "command": "harborfell.runScript", "title": "Run Whole File", "category": "Harborfell SQL", "icon": "$(run-all)" },
+      { "command": "harborfell.cancel", "title": "Stop", "category": "Harborfell SQL", "icon": "$(debug-stop)" },
+      { "command": "harborfell.commit", "title": "Commit", "category": "Harborfell SQL", "icon": "$(check)" },
+      { "command": "harborfell.rollback", "title": "Roll Back", "category": "Harborfell SQL", "icon": "$(discard)" },
+      { "command": "harborfell.toggleAutocommit", "title": "Toggle Autocommit", "category": "Harborfell SQL" },
+      { "command": "harborfell.chooseConnection", "title": "Choose Connection for This File", "category": "Harborfell SQL" },
+      { "command": "harborfell.exportResult", "title": "Export Result", "category": "Harborfell SQL", "icon": "$(export)" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "harborfell.newConnection", "when": "view == harborfell.connections", "group": "navigation@1" },
+        { "command": "harborfell.refresh", "when": "view == harborfell.connections", "group": "navigation@2" },
+        { "command": "harborfell.importConnections", "when": "view == harborfell.connections", "group": "2_import" },
+        { "command": "harborfell.cancel", "when": "view == harborfell.results && harborfell.running", "group": "navigation@1" },
+        { "command": "harborfell.commit", "when": "view == harborfell.results && harborfell.pending", "group": "navigation@2" },
+        { "command": "harborfell.rollback", "when": "view == harborfell.results && harborfell.pending", "group": "navigation@3" },
+        { "command": "harborfell.exportResult", "when": "view == harborfell.results", "group": "navigation@4" }
+      ],
+      "view/item/context": [
+        { "command": "harborfell.connect", "when": "viewItem == connection.closed", "group": "inline" },
+        { "command": "harborfell.newQuery", "when": "viewItem =~ /^connection/", "group": "inline@1" },
+        { "command": "harborfell.disconnect", "when": "viewItem =~ /^connection\\.open/", "group": "inline@2" },
+        { "command": "harborfell.useDatabase", "when": "viewItem == connection.open.databases", "group": "1_database" },
+        { "command": "harborfell.editConnection", "when": "viewItem =~ /^connection/", "group": "2_edit@1" },
+        { "command": "harborfell.deleteConnection", "when": "viewItem =~ /^connection/", "group": "2_edit@2" },
+        { "command": "harborfell.topRows", "when": "viewItem =~ /^object\\.(table|view)$/", "group": "inline" },
+        { "command": "harborfell.showDdl", "when": "viewItem =~ /^object/", "group": "1_open@1" },
+        { "command": "harborfell.showBody", "when": "viewItem =~ /^object\\.(package|type)$/", "group": "1_open@2" }
+      ],
+      "editor/title": [
+        { "command": "harborfell.runStatement", "when": "editorLangId == sql && harborfell.connected", "group": "navigation@1" }
+      ],
+      "editor/context": [
+        { "command": "harborfell.runStatement", "when": "editorLangId == sql", "group": "harborfell@1" },
+        { "command": "harborfell.runScript", "when": "editorLangId == sql", "group": "harborfell@2" },
+        { "command": "harborfell.chooseConnection", "when": "editorLangId == sql", "group": "harborfell@3" }
+      ],
+      "commandPalette": [
+        { "command": "harborfell.connect", "when": "false" },
+        { "command": "harborfell.disconnect", "when": "false" },
+        { "command": "harborfell.editConnection", "when": "false" },
+        { "command": "harborfell.deleteConnection", "when": "false" },
+        { "command": "harborfell.useDatabase", "when": "false" },
+        { "command": "harborfell.topRows", "when": "false" },
+        { "command": "harborfell.showDdl", "when": "false" },
+        { "command": "harborfell.showBody", "when": "false" }
+      ]
+    },
+    "keybindings": [
+      { "command": "harborfell.runStatement", "key": "ctrl+enter", "when": "editorTextFocus && editorLangId == sql && harborfell.connected" },
+      { "command": "harborfell.runStatement", "key": "f9", "when": "editorTextFocus && editorLangId == sql && harborfell.connected" },
+      { "command": "harborfell.runScript", "key": "ctrl+shift+enter", "when": "editorTextFocus && editorLangId == sql && harborfell.connected" }
+    ],
+    "configuration": {
+      "title": "Harborfell SQL",
+      "properties": {
+        "harborfell.fetchLimit": { "type": "integer", "default": 1000, "minimum": 1, "maximum": 1000000, "description": "Rows fetched for each result before stopping." },
+        "harborfell.topRows": { "type": "integer", "default": 100, "minimum": 1, "maximum": 1000000, "description": "Rows that Show Top Rows asks for." },
+        "harborfell.autocommit": { "type": "boolean", "default": false, "description": "Open connections with autocommit on. Off, changes wait for Commit or Roll Back." },
+        "harborfell.stopOnError": { "type": "boolean", "default": true, "description": "Stop a script at its first error." },
+        "harborfell.defaultEngine": { "type": "string", "enum": ["mysql", "sqlite", "oracle", "sqlserver"], "default": "mysql", "description": "The SQL dialect for formatting a file that has no connection." },
+        "harborfell.format.keywordCase": { "type": "string", "enum": ["upper", "lower", "keep"], "default": "upper", "description": "How Format Document writes keywords." },
+        "harborfell.format.commaFirst": { "type": "boolean", "default": false, "description": "Put commas at the start of a line when formatting." }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc -p . && node --test dist/test/",
+    "test:vscode": "tsc -p . && node dist/vscodetest/launch.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "^3.9.2",
+    "typescript": "^5.9.3"
+  }
+}

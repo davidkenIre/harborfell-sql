@@ -1,0 +1,9 @@
+**
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE.txt
+!THIRD-PARTY-NOTICES.txt
+!bin/SQLClient.Server.exe
+!dist/*.js
+!media/**

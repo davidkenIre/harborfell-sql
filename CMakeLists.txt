@@ -45,5 +45,6 @@ enable_testing()
 
 add_subdirectory(SQLClient.Core)
 add_subdirectory(SQLClient.Data)
+add_subdirectory(SQLClient.Server)
 add_subdirectory(SQLClient.UI)
 add_subdirectory(SQLClient.Tests)

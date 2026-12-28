@@ -67,6 +67,7 @@ add_executable(SQLClient.UI WIN32
     TerminalSession.cpp TerminalSession.h
     Theme.cpp Theme.h
     Ui.cpp Ui.h
+    VsCodeOffer.cpp VsCodeOffer.h
     Widgets.cpp Widgets.h
     resource.h
     app.rc

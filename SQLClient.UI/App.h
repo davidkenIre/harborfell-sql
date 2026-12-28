@@ -47,6 +47,7 @@
 #include "Theme.h"
 #include "Ui.h"
 #include "Variables.h"
+#include "VsCodeOffer.h"
 #include "GridEdit.h"
 #include "ResultExport.h"
 #include "Widgets.h"
@@ -1352,6 +1353,10 @@ public:
     std::wstring copilotPath;  // FindCopilot(), at startup and when Settings looks again
     void SetAssistantProvider(int provider);
     void CopilotSignIn();      // copilot login, in a terminal tab
+    // The VS Code extension, offered in Settings > About (VsCodeOffer.cpp, issue #144).
+    void CheckVsCode();             // each time Settings is opened
+    void InstallVsCodeExtension();  // on the button only
+    VsCodeOffer vsCode;
     sqc::assistant::Access AssistantAccess() const;           // for the open connection
     // The chat's mode on the open connection (issue #69); setting it saves the profile.
     sqc::assistant::Mode AssistantMode() const;
